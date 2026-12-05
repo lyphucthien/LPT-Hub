@@ -1,5 +1,4 @@
 local Players=game:GetService("Players")
-local RunService=game:GetService("RunService")
 local Lighting=game:GetService("Lighting")
 local CoreGui=game:GetService("CoreGui")
 local HttpService=game:GetService("HttpService")
@@ -19,6 +18,7 @@ local Settings={
 	RemoveNotifications=false,
 	AutoLoadScript=false,
 	BoostFPS=false,
+	Language="vi",
 
 	-- WEBHOOK
 	WebhookURL="",
@@ -51,8 +51,8 @@ local function disconnect(connection)
 end
 
 local function disconnectAll()
-	for i,connection in ipairs(Connections) do
-		disconnect(connection)
+	for i=#Connections,1,-1 do
+		disconnect(Connections[i])
 		Connections[i]=nil
 	end
 end
@@ -66,8 +66,8 @@ local function destroyObject(object)
 end
 
 local function destroyCreatedObjects()
-	for i,object in ipairs(CreatedObjects) do
-		destroyObject(object)
+	for i=#CreatedObjects,1,-1 do
+		destroyObject(CreatedObjects[i])
 		CreatedObjects[i]=nil
 	end
 end
@@ -86,9 +86,35 @@ end
 
 local screenGui=nil
 local overlay=nil
+local languageButton=nil
+local languageConnection=nil
+
+local LanguageLabels={
+	vi="🌐  Tiếng Việt",
+	en="🌐  English"
+}
+
+local function updateLanguageButton()
+	if not languageButton or not languageButton.Parent then
+		return
+	end
+	languageButton.Text=LanguageLabels[Settings.Language] or LanguageLabels.vi
+end
+
+local function setLanguage(language)
+	if language~="vi" and language~="en" then
+		return false
+	end
+	Settings.Language=language
+	updateLanguageButton()
+	return true
+end
+
+local function toggleLanguage()
+	setLanguage(Settings.Language=="vi" and "en" or "vi")
+end
 
 local function getScreenGui()
-
 	if screenGui and screenGui.Parent then
 		return screenGui
 	end
@@ -102,16 +128,49 @@ local function getScreenGui()
 	screenGui.Parent=playerGui
 
 	table.insert(CreatedObjects,screenGui)
-
 	return screenGui
 end
 
-local function updateScreen()
+local function createLanguageButton()
+	if languageButton and languageButton.Parent then
+		updateLanguageButton()
+		return
+	end
 
+	languageButton=Instance.new("TextButton")
+	languageButton.Name="LanguageSwitch"
+	languageButton.AnchorPoint=Vector2.new(1,1)
+	languageButton.Position=UDim2.new(1,-18,1,-18)
+	languageButton.Size=UDim2.fromOffset(154,40)
+	languageButton.BackgroundColor3=Color3.fromRGB(28,31,38)
+	languageButton.BackgroundTransparency=0.08
+	languageButton.BorderSizePixel=0
+	languageButton.AutoButtonColor=true
+	languageButton.Font=Enum.Font.GothamSemibold
+	languageButton.TextColor3=Color3.fromRGB(255,255,255)
+	languageButton.TextSize=13
+	languageButton.Text=LanguageLabels[Settings.Language] or LanguageLabels.vi
+	languageButton.ZIndex=1000000
+	languageButton.Parent=overlay
+
+	local corner=Instance.new("UICorner")
+	corner.CornerRadius=UDim.new(0,12)
+	corner.Parent=languageButton
+
+	local stroke=Instance.new("UIStroke")
+	stroke.Color=Color3.fromRGB(125,135,150)
+	stroke.Transparency=0.45
+	stroke.Thickness=1
+	stroke.Parent=languageButton
+
+	languageConnection=languageButton.Activated:Connect(toggleLanguage)
+	table.insert(Connections,languageConnection)
+end
+
+local function updateScreen()
 	local gui=getScreenGui()
 
 	if not overlay or not overlay.Parent then
-
 		overlay=Instance.new("Frame")
 		overlay.Name="ScreenOverlay"
 		overlay.Size=UDim2.fromScale(1,1)
@@ -119,26 +178,27 @@ local function updateScreen()
 		overlay.BorderSizePixel=0
 		overlay.ZIndex=999999
 		overlay.Parent=gui
-
 		table.insert(CreatedObjects,overlay)
 	end
 
 	if Settings.WhiteScreen then
-
 		overlay.BackgroundColor3=Color3.new(1,1,1)
 		overlay.BackgroundTransparency=0
 		overlay.Visible=true
-
+		createLanguageButton()
 	elseif Settings.BlackScreen then
-
 		overlay.BackgroundColor3=Color3.new(0,0,0)
 		overlay.BackgroundTransparency=0
 		overlay.Visible=true
-
+		if languageButton then
+			languageButton.Visible=false
+		end
 	else
-
 		overlay.Visible=false
+	end
 
+	if languageButton then
+		languageButton.Visible=Settings.WhiteScreen
 	end
 end
 
@@ -258,8 +318,6 @@ local originalLighting={
 	EnvironmentSpecularScale=Lighting.EnvironmentSpecularScale
 }
 
-local fpsConnection=nil
-
 local function optimizeLighting()
 
 	pcall(function()
@@ -292,30 +350,13 @@ local function setBoostFPS(enabled)
 
 	Settings.BoostFPS=enabled==true
 
-	if fpsConnection then
-		disconnect(fpsConnection)
-		fpsConnection=nil
-	end
-
 	if not Settings.BoostFPS then
 		restoreLighting()
 		return
 	end
 
+	-- Apply once; a RenderStepped loop is unnecessary for static Lighting properties.
 	optimizeLighting()
-
-	fpsConnection=RunService.RenderStepped:Connect(function()
-
-		if Settings.BoostFPS then
-			optimizeLighting()
-		end
-
-	end)
-
-	table.insert(
-		Connections,
-		fpsConnection
-	)
 end
 
 --========================================================
@@ -439,7 +480,27 @@ local function getRequestFunction()
 	return nil
 end
 
+local function isValidWebhookURL(url)
+	if type(url)~="string" then
+		return false
+	end
+	return url:match("^https://discord%.com/api/webhooks/%d+/%S+$")~=nil
+		or url:match("^https://discordapp%.com/api/webhooks/%d+/%S+$")~=nil
+end
+
+local function limitText(value,maxLength)
+	value=safeString(value,"")
+	if #value>maxLength then
+		return string.sub(value,1,maxLength-3).."..."
+	end
+	return value
+end
+
 local function sendHttpRequest(url,body)
+
+	if not isValidWebhookURL(url) then
+		return false,"Invalid Discord webhook URL"
+	end
 
 	local requestFunction=getRequestFunction()
 
@@ -463,14 +524,14 @@ local function sendHttpRequest(url,body)
 	end
 
 	if type(response)=="table" then
-
 		local status=response.StatusCode
-
+		if response.Success==false then
+			return false,response.StatusMessage or response.Body or "Request failed"
+		end
 		if status then
 			if status>=200 and status<300 then
 				return true,response
 			end
-
 			return false,"HTTP "..tostring(status)
 		end
 	end
@@ -540,8 +601,8 @@ function SettingsModule:SendWebhook(title,description,fields)
 	local ping,allowedMentions=getPingData()
 
 	local embed={
-		title=safeString(title,"LPT Hub"),
-		description=safeString(description,""),
+		title=limitText(title or "LPT Hub",256),
+		description=limitText(description or "",4096),
 		color=5793266,
 		fields={},
 		footer={
@@ -552,10 +613,13 @@ function SettingsModule:SendWebhook(title,description,fields)
 
 	if type(fields)=="table" then
 		for _,field in ipairs(fields) do
+			if #embed.fields>=25 then
+				break
+			end
 			if type(field)=="table" then
 				table.insert(embed.fields,{
-					name=safeString(field.name,"Info"),
-					value=safeString(field.value,"N/A"),
+					name=limitText(field.name or "Info",256),
+					value=limitText(field.value or "N/A",1024),
 					inline=field.inline==true
 				})
 			end
@@ -866,64 +930,85 @@ end
 -- PUBLIC SET
 --========================================================
 
-function SettingsModule:Set(name,enabled)
-
-	if name=="WhiteScreen" then
-
-		setWhiteScreen(enabled)
-		return
-
-	elseif name=="BlackScreen" then
-
-		setBlackScreen(enabled)
-		return
-
-	elseif name=="RemoveNotifications" then
-
-		setRemoveNotifications(enabled)
-		return
-
-	elseif name=="AutoLoadScript" then
-
-		setAutoLoadScript(enabled)
-		return
-
-	elseif name=="BoostFPS" then
-
-		setBoostFPS(enabled)
-		return
-
-	elseif Settings[name]~=nil then
-
-		Settings[name]=enabled
-		return
-
+function SettingsModule:Set(name,value)
+	if name=="WhiteScreen" or name=="BlackScreen"
+		or name=="RemoveNotifications" or name=="AutoLoadScript"
+		or name=="BoostFPS" then
+		if type(value)~="boolean" then
+			return false,"Expected boolean"
+		end
+		if name=="WhiteScreen" then
+			setWhiteScreen(value)
+		elseif name=="BlackScreen" then
+			setBlackScreen(value)
+		elseif name=="RemoveNotifications" then
+			setRemoveNotifications(value)
+		elseif name=="AutoLoadScript" then
+			setAutoLoadScript(value)
+		elseif name=="BoostFPS" then
+			setBoostFPS(value)
+		end
+		return true
+	elseif name=="Language" then
+		return setLanguage(value)
 	end
 
-	warn(
-		"[LPT Settings] Unknown setting:",
-		name
-	)
+	local booleanSettings={
+		WebhookPingEnabled=true,
+		WebhookNotiProfile=true,
+		WebhookStoreFruit=true,
+		WebhookFindPrehistoricIsland=true,
+		WebhookFindLeviathan=true,
+		WebhookDestroyIDK=true,
+		WebhookFindMirage=true
+	}
+
+	if booleanSettings[name] then
+		if type(value)~="boolean" then
+			return false,"Expected boolean"
+		end
+		Settings[name]=value
+		return true
+	elseif name=="WebhookURL" or name=="WebhookPing" then
+		if type(value)~="string" then
+			return false,"Expected string"
+		end
+		Settings[name]=value
+		return true
+	elseif name=="WebhookRarity" then
+		return self:SetRarity(value)
+	end
+
+	warn("[LPT Settings] Unknown setting:",name)
+	return false,"Unknown setting"
 end
 
 function SettingsModule:Get(name)
-
 	if Settings[name]~=nil then
 		return Settings[name]
 	end
-
 	return false
 end
 
 function SettingsModule:GetAll()
-
 	local result={}
-
 	for name,value in pairs(Settings) do
 		result[name]=value
 	end
-
 	return result
+end
+
+function SettingsModule:SetLanguage(language)
+	return setLanguage(language)
+end
+
+function SettingsModule:GetLanguage()
+	return Settings.Language
+end
+
+function SettingsModule:ToggleLanguage()
+	toggleLanguage()
+	return Settings.Language
 end
 
 --========================================================
@@ -931,12 +1016,12 @@ end
 --========================================================
 
 function SettingsModule:Destroy()
-
 	Settings.WhiteScreen=false
 	Settings.BlackScreen=false
 	Settings.RemoveNotifications=false
 	Settings.AutoLoadScript=false
 	Settings.BoostFPS=false
+	Settings.Language="vi"
 
 	Settings.WebhookURL=""
 	Settings.WebhookPing=""
@@ -951,15 +1036,15 @@ function SettingsModule:Destroy()
 	Settings.WebhookRarity="Common"
 
 	disconnectAll()
-
 	notificationConnection=nil
-	fpsConnection=nil
+	languageConnection=nil
 
 	restoreLighting()
 	destroyCreatedObjects()
 
 	screenGui=nil
 	overlay=nil
+	languageButton=nil
 end
 
 return SettingsModule
