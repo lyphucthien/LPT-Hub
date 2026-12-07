@@ -5,33 +5,9 @@ local TweenService = game:GetService("TweenService")
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 
-local ESPModule = nil
-local SettingsModule = nil
-local PVPModule = nil
-local ShopModule = nil
-local ShopFightingStyleCheckboxes = {}
+local StarterGui = game:GetService("StarterGui")
 
-local ModuleLoaded = {
-	Shop = false,
-	Farming = true,
-	PVP = false,
-	ESP = false,
-	Settings = false
-}
-
-local ModuleFailed = {
-	Shop = false,
-	PVP = false,
-	ESP = false,
-	Settings = false
-}
-
-local ModuleURL = {
-	Shop = "https://raw.githubusercontent.com/lyphucthien/LPT-Hub/refs/heads/main/Blox%20Fruits/ChucNang/Shop.lua",
-	PVP = "https://raw.githubusercontent.com/lyphucthien/LPT-Hub/refs/heads/main/Blox%20Fruits/ChucNang/PVP.lua",
-	ESP = "https://raw.githubusercontent.com/lyphucthien/LPT-Hub/refs/heads/main/Blox%20Fruits/ChucNang/ESP.lua",
-	Settings = "https://raw.githubusercontent.com/lyphucthien/LPT-Hub/refs/heads/main/Blox%20Fruits/ChucNang/Settings.lua"
-}
+local BASE_URL = "https://raw.githubusercontent.com/lyphucthien/LPT-Hub/refs/heads/main/Blox%20Fruits/ChucNang/"
 
 local HttpService = game:GetService("HttpService")
 
@@ -76,12 +52,7 @@ local playerName = sanitizeFileName(player.Name)
 local safeGameName = "BloxFruits"
 local CONFIG_FILE = CONFIG_FOLDER .."/" ..playerName .."-" ..safeGameName ..".json"
 
---========================================================
--- DEFAULT CONFIG
---========================================================
-
 local DefaultConfig={
-	-- FARMING
     FarmMethod = "Level Farm",
     FarmDistance = 300,
     IgnoreAttackKatakuri = false,
@@ -89,19 +60,16 @@ local DefaultConfig={
     AutoQuestKatakuriBoneTyrant = true,
     StartFarm = false,
 
-	--ESP
 	Island = false,
 	Fruit = false,
 	Player = false,
 
-	--PVP
 	WalkSpeed = 16,
 	JumpPower = 50,
 	ChangeWalkSpeed = false,
 	ChangeJumpPower = false,
 	WalkOnWater = false,
 
-	--Settings
 	WhiteScreen = false,
 	BlackScreen = false,
 	RemoveNotifications = false,
@@ -137,10 +105,6 @@ local function deepCopy(tbl)
 end
 
 Config = deepCopy(DefaultConfig)
-
---========================================================
--- LOAD CONFIG
---========================================================
 
 local function loadConfig()
 
@@ -185,16 +149,12 @@ local function loadConfig()
 		return
 	end
 
-	for key in pairs(DefaultConfig) do
-		if decoded[key] ~= nil then
-			Config[key] = decoded[key]
+	for key,value in pairs(decoded) do
+		if type(key)=="string" and value~=nil then
+			Config[key]=value
 		end
 	end
 end
-
---========================================================
--- SAVE CONFIG
---========================================================
 
 local saveQueued = false
 
@@ -241,129 +201,6 @@ loadConfig()
 local oldGui=playerGui:FindFirstChild("LPTHub")
 if oldGui then oldGui:Destroy() end
 
---========================================================
--- MODULE LOADER
---========================================================
-
-local refreshSidebar=nil
-
-local function assignModule(name,module)
-
-	if name == "Shop" then
-    ShopModule = module
-
-    if ShopModule and type(ShopModule.SetCallback) == "function" then
-        ShopModule:SetCallback("StateChanged", function(styleName, enabled)
-            local setCheckbox = ShopFightingStyleCheckboxes[styleName]
-
-            if setCheckbox then
-                setCheckbox(enabled, false)
-            end
-        end)
-    end
-
-	elseif name == "ESP" then
-		ESPModule=module
-
-	elseif name == "PVP" then
-		PVPModule=module
-
-	elseif name == "Settings" then
-		SettingsModule=module
-	end
-
-end
-
-local function loadModule(name)
-
-	local url = ModuleURL[name]
-
-	if not url then
-		ModuleFailed[name] = true
-		return
-	end
-
-	task.spawn(function()
-
-		local success,result = pcall(function()
-
-			local source = game:HttpGet(url)
-
-			local compiled = loadstring(source)
-
-			if type(compiled) ~= "function" then
-				error("loadstring failed")
-			end
-
-			local module = compiled()
-
-			if not module then
-				error("module returned nil")
-			end
-
-			return module
-
-		end)
-
-		if success and result then
-
-			assignModule(name,result)
-
-			ModuleLoaded[name] = true
-
-			if name == "ESP" and ESPModule then
-
-				ESPModule:Set("Island",Config.Island)
-				ESPModule:Set("Fruit",Config.Fruit)
-				ESPModule:Set("Player",Config.Player)
-
-			elseif name == "PVP" and PVPModule then
-
-				PVPModule:Set("WalkSpeed",Config.WalkSpeed)
-				PVPModule:Set("JumpPower",Config.JumpPower)
-				PVPModule:Set("ChangeWalkSpeed",Config.ChangeWalkSpeed)
-				PVPModule:Set("ChangeJumpPower",Config.ChangeJumpPower)
-				PVPModule:Set("WalkOnWater",Config.WalkOnWater)
-
-			elseif name == "Settings" and SettingsModule then
-
-				SettingsModule:Set("WhiteScreen",Config.WhiteScreen)
-				SettingsModule:Set("BlackScreen",Config.BlackScreen)
-				SettingsModule:Set("RemoveNotifications",Config.RemoveNotifications)
-				SettingsModule:Set("AutoLoadScript",Config.AutoLoadScript)
-				SettingsModule:Set("BoostFPS",Config.BoostFPS)
-
-			end
-
-			task.defer(function()
-
-				if refreshSidebar then
-					refreshSidebar()
-				end
-
-			end)
-
-		else
-
-			ModuleFailed[name] = true
-
-			warn("[LPT Hub] Failed to load "..name..": ",result)
-
-			task.defer(function()
-
-				if refreshSidebar then
-					refreshSidebar()
-				end
-
-			end)
-		end
-	end)
-end
-
---========================================================
--- COLORS
---========================================================
-
 local COLORS = {
 	Background=Color3.fromRGB(10,11,16),
 	Surface=Color3.fromRGB(14,15,21),
@@ -381,10 +218,6 @@ local COLORS = {
 }
 
 local SIDEBAR_ACCENT = Color3.fromRGB(96,165,250)
-
---========================================================
--- HELPERS
---========================================================
 
 local function tween(obj,props,time,style,direction)
 	if not obj or not obj.Parent then return end
@@ -438,10 +271,6 @@ local function createLabel(parent,text,size,position,font,textSize,color,alignme
 	return label
 end
 
---========================================================
--- GUI
---========================================================
-
 local gui=Instance.new("ScreenGui")
 gui.Name="LPTHub"
 gui.ResetOnSpawn=false
@@ -462,10 +291,6 @@ createCorner(main,8)
 
 local mainStroke=createStroke(main,COLORS.Border,.1,2)
 gradient(mainStroke,COLORS.Accent,COLORS.AccentB,45)
-
---========================================================
--- TOP BAR
---========================================================
 
 local topBar=Instance.new("Frame")
 topBar.Name="TopBar"
@@ -538,10 +363,6 @@ separator.Position=UDim2.new(0,0,1,-1)
 separator.BackgroundColor3=COLORS.Border
 separator.BorderSizePixel=0
 separator.Parent=topBar
-
---========================================================
--- WINDOW BUTTONS
---========================================================
 
 local function topButton(name,x,text,size)
 	local b = Instance.new("TextButton")
@@ -655,10 +476,6 @@ maximize.MouseLeave:Connect(function()
 	tween(restoreFrontStroke,{Color=COLORS.TextDim},.15)
 end)
 
---========================================================
--- SIDEBAR
---========================================================
-
 local sidebar=Instance.new("Frame")
 sidebar.Name="Sidebar"
 sidebar.Size=UDim2.new(0,220,1,-38)
@@ -683,17 +500,17 @@ sideLine.BackgroundColor3=COLORS.Border
 sideLine.BorderSizePixel=0
 sideLine.Parent=sidebar
 
-local sidebarContainer=Instance.new("Frame")
+local sidebarContainer=Instance.new("ScrollingFrame")
 sidebarContainer.Name="SidebarButtons"
-sidebarContainer.Size=UDim2.new(1,-8,1,-8)
+sidebarContainer.Size=UDim2.new(1,-2,1,-8)
 sidebarContainer.Position=UDim2.fromOffset(0,4)
 sidebarContainer.BackgroundTransparency=1
 sidebarContainer.BorderSizePixel=0
+sidebarContainer.ScrollBarThickness=3
+sidebarContainer.ScrollBarImageColor3=SIDEBAR_ACCENT
+sidebarContainer.ScrollBarImageTransparency=.2
+sidebarContainer.CanvasSize=UDim2.fromOffset(0,0)
 sidebarContainer.Parent=sidebar
-
---========================================================
--- CONTENT
---========================================================
 
 local content=Instance.new("Frame")
 content.Name="Content"
@@ -703,97 +520,6 @@ content.BackgroundTransparency=1
 content.Parent=main
 
 local pages={}
-
-local function createPage(name,titleText,description)
-	local page=Instance.new("ScrollingFrame")
-	page.Name=name
-	page.Size=UDim2.fromScale(1,1)
-	page.BackgroundTransparency=1
-	page.BorderSizePixel=0
-	page.ScrollBarThickness=3
-	page.ScrollBarImageColor3=SIDEBAR_ACCENT
-	page.ScrollBarImageTransparency=.2
-	page.CanvasSize=UDim2.fromOffset(0,650)
-	page.Visible=false
-	page.Parent=content
-
-	pages[name]=page
-
-	--========================================================
-	-- PAGE TITLE
-	--========================================================
-
-	createLabel(
-		page,titleText,
-		UDim2.new(1,-56,0,32),UDim2.fromOffset(28,6),
-		Enum.Font.GothamBold,20,
-		COLORS.Text,
-		Enum.TextXAlignment.Left
-	)
-
-	--========================================================
-	-- PAGE DESCRIPTION
-	--========================================================
-
-	if description then
-		createLabel(
-			page,description,
-			UDim2.new(1,-56,0,20),UDim2.fromOffset(28,52),
-			Enum.Font.Gotham,13,
-			COLORS.TextDim
-		)
-	end
-
-	--========================================================
-	-- PAGE SEPARATOR
-	--========================================================
-
-	local pageSeparator=Instance.new("Frame")
-	pageSeparator.Name="PageSeparator"
-	pageSeparator.Size=UDim2.new(1,-56,0,1)
-	pageSeparator.Position=UDim2.fromOffset(28,44)
-	pageSeparator.BackgroundColor3=COLORS.Border
-	pageSeparator.BorderSizePixel=0
-	pageSeparator.Parent=page
-
-	return page
-end
-
-local shopPage = createPage("Shop","Tab Shop")
-local farmingPage = createPage("Farming","Tab Farming")
-local espPage = createPage("ESP","Tab ESP")
-local pvpPage = createPage("PVP","Tab PVP")
-local settingsPage = createPage("Settings","Tab Settings")
-
---========================================================
--- CARD / TOGGLE / CHECKBOX
---========================================================
-
-local function createCard(parent, text, y, height)
-	local frame = Instance.new("Frame")
-	frame.Size = UDim2.new(1, -56, 0, height or 44)
-	frame.Position = UDim2.fromOffset(28, y)
-	frame.BackgroundColor3 = COLORS.Card
-	frame.BorderSizePixel = 0
-	frame.Parent = parent
-
-	createCorner(frame, 10)
-	createStroke(frame, COLORS.Border, .15, 1)
-	createLabel(frame,text,
-		UDim2.new(1, -64, 1, 0),UDim2.fromOffset(16, 0),
-		Enum.Font.GothamMedium,13,COLORS.Text
-	)
-
-	frame.MouseEnter:Connect(function()
-		tween(frame, {BackgroundColor3 = COLORS.CardHover}, .15)
-	end)
-
-	frame.MouseLeave:Connect(function()
-		tween(frame, {BackgroundColor3 = COLORS.Card}, .15)
-	end)
-
-	return frame
-end
 
 local function createRightShopButton(parent, callback)
     local button = Instance.new("TextButton")
@@ -831,10 +557,6 @@ local function createRightShopButton(parent, callback)
 
     return button
 end
-
---========================================================
--- TOGGLE UI
---========================================================
 
 local function createToggleUI(parent,default,callback)
 
@@ -940,1288 +662,802 @@ local function createToggleUI(parent,default,callback)
 	return setEnabled
 end
 
-local function createUnifiedToggle(parent,text,y,default,callback)
+local GFlags={}
+local Connections={}
+local CloseHandlers={}
+local ModuleCache={}
+local TabBuilders={}
 
-	local row=createCard(parent,text,y,44)
-
-	return createToggleUI(row,default,callback)
-
+local function track(connection)
+	table.insert(Connections,connection)
+	return connection
 end
 
-local createToggle=createUnifiedToggle
-local createCheckbox=createUnifiedToggle
+local function setGlobal(name,value)
+	_G[name]=value
+	GFlags[name]=true
+end
 
---========================================================
--- VALUE SLIDER (dùng chung cho Farming và PVP)
---========================================================
+local function notify(text,duration)
+	pcall(function()
+		StarterGui:SetCore("SendNotification",{
+			Title="LPT Hub",
+			Text=tostring(text),
+			Duration=duration or 4
+		})
+	end)
+end
 
-local function createValueSlider(
-	parent,titleText,y,
-	minValue,maxValue,
-	defaultValue,callback
-)
+local function fetchChunk(name)
+	local source=game:HttpGet(BASE_URL..name..".lua")
+	local chunk,err=loadstring(source)
 
-	local card=Instance.new("Frame")
-	card.Size=UDim2.new(1,-56,0,70)
-	card.Position=UDim2.fromOffset(28,y)
-	card.BackgroundColor3=COLORS.Card
-	card.BorderSizePixel=0
-	card.Parent=parent
-
-	createCorner(card,10)
-	createStroke(card,COLORS.Border,.15,1)
-
-	createLabel(
-		card,
-		titleText,
-		UDim2.new(1,-100,0,22),
-		UDim2.fromOffset(16,6),
-		Enum.Font.GothamMedium,
-		13,
-		COLORS.Text
-	)
-
-	local valueBox=Instance.new("TextBox")
-	valueBox.Size=UDim2.fromOffset(64,24)
-	valueBox.Position=UDim2.new(1,-80,0,6)
-	valueBox.BackgroundColor3=Color3.fromRGB(29,30,38)
-	valueBox.BorderSizePixel=0
-	valueBox.Text=tostring(defaultValue)
-	valueBox.PlaceholderText=tostring(defaultValue)
-	valueBox.TextColor3=COLORS.Text
-	valueBox.TextSize=12
-	valueBox.Font=Enum.Font.GothamBold
-	valueBox.ClearTextOnFocus=false
-	valueBox.TextXAlignment=Enum.TextXAlignment.Center
-	valueBox.Parent=card
-
-	createCorner(valueBox,7)
-	createStroke(valueBox,COLORS.Border,.25,1)
-
-	local slider=Instance.new("Frame")
-	slider.Size=UDim2.new(1,-32,0,6)
-	slider.Position=UDim2.fromOffset(16,48)
-	slider.BackgroundColor3=Color3.fromRGB(24,26,34)
-	slider.BorderSizePixel=0
-	slider.Parent=card
-
-	createCorner(slider,20)
-
-	local fill=Instance.new("Frame")
-	fill.Size=UDim2.fromScale(0,1)
-	fill.BackgroundColor3=SIDEBAR_ACCENT
-	fill.BorderSizePixel=0
-	fill.Parent=slider
-
-	createCorner(fill,20)
-
-	local knob=Instance.new("Frame")
-	knob.Size=UDim2.fromOffset(12,12)
-	knob.AnchorPoint=Vector2.new(.5,.5)
-	knob.Position=UDim2.new(0,0,.5,0)
-	knob.BackgroundColor3=SIDEBAR_ACCENT
-	knob.BorderSizePixel=0
-	knob.Parent=slider
-
-	createCorner(knob,50)
-
-	local dragButton=Instance.new("TextButton")
-	dragButton.Size=UDim2.new(1,20,1,20)
-	dragButton.Position=UDim2.fromOffset(-10,-10)
-	dragButton.BackgroundTransparency=1
-	dragButton.BorderSizePixel=0
-	dragButton.Text=""
-	dragButton.AutoButtonColor=false
-	dragButton.Parent=slider
-
-	local value=math.clamp(
-		tonumber(defaultValue) or minValue,
-		minValue,
-		maxValue
-	)
-
-	local dragging=false
-
-	local function updateVisual()
-
-		local alpha=
-			(value-minValue)
-			/
-			(maxValue-minValue)
-
-		alpha=math.clamp(alpha,0,1)
-
-		fill.Size=UDim2.new(alpha,0,1,0)
-		knob.Position=UDim2.new(alpha,0,.5,0)
-		valueBox.Text=tostring(value)
-
+	if type(chunk)~="function" then
+		error(err or "loadstring failed")
 	end
 
-	local function setValue(newValue,fire)
+	return chunk()
+end
 
-		newValue=tonumber(newValue)
+local function waitModule(name,timeout)
+	local deadline=os.clock()+(timeout or 20)
 
-		if not newValue then
-			updateVisual()
-			return
+	while not ModuleCache[name] and os.clock()<deadline do
+		task.wait(0.1)
+	end
+
+	return ModuleCache[name]
+end
+
+local Ctx={
+	Config=Config,
+	Save=saveConfig,
+	Provide=function(name,module)
+		ModuleCache[name]=module
+	end,
+	Wait=waitModule,
+	Notify=notify,
+	Colors=COLORS,
+	Track=track,
+	SetGlobal=setGlobal,
+	OnClose=function(callback)
+		table.insert(CloseHandlers,callback)
+	end
+}
+
+local function roundValue(value,step)
+	step=step or 1
+	local snapped=math.floor(value/step+.5)*step
+	return math.floor(snapped*1000+.5)/1000
+end
+
+local function safeCall(callback,...)
+	if type(callback)~="function" then
+		return
+	end
+
+	local ok,err=pcall(callback,...)
+
+	if not ok then
+		warn("[LPT Hub] "..tostring(err))
+	end
+end
+
+local function createPage(name,titleText)
+	local page=Instance.new("ScrollingFrame")
+	page.Name=name
+	page.Size=UDim2.fromScale(1,1)
+	page.BackgroundTransparency=1
+	page.BorderSizePixel=0
+	page.ScrollBarThickness=3
+	page.ScrollBarImageColor3=SIDEBAR_ACCENT
+	page.ScrollBarImageTransparency=.2
+	page.CanvasSize=UDim2.fromOffset(0,0)
+	page.AutomaticCanvasSize=Enum.AutomaticSize.Y
+	page.Visible=false
+	page.Parent=content
+
+	local layout=Instance.new("UIListLayout")
+	layout.SortOrder=Enum.SortOrder.LayoutOrder
+	layout.Padding=UDim.new(0,8)
+	layout.Parent=page
+
+	local padding=Instance.new("UIPadding")
+	padding.PaddingLeft=UDim.new(0,28)
+	padding.PaddingRight=UDim.new(0,28)
+	padding.PaddingTop=UDim.new(0,10)
+	padding.PaddingBottom=UDim.new(0,28)
+	padding.Parent=page
+
+	pages[name]=page
+
+	local order=0
+
+	local function nextOrder()
+		order=order+1
+		return order
+	end
+
+	local api={Page=page}
+
+	local function newFrame(height,transparent)
+		local frame=Instance.new("Frame")
+		frame.Size=UDim2.new(1,0,0,height)
+		frame.BackgroundColor3=COLORS.Card
+		frame.BackgroundTransparency=transparent and 1 or 0
+		frame.BorderSizePixel=0
+		frame.LayoutOrder=nextOrder()
+		frame.Parent=page
+		return frame
+	end
+
+	local function newCard(height,text)
+		local frame=newFrame(height)
+
+		createCorner(frame,10)
+		createStroke(frame,COLORS.Border,.15,1)
+
+		local label=nil
+
+		if text then
+			label=createLabel(
+				frame,text,
+				UDim2.new(1,-64,1,0),UDim2.fromOffset(16,0),
+				Enum.Font.GothamMedium,13,COLORS.Text
+			)
+			label.TextWrapped=true
 		end
 
-		newValue=math.clamp(
-			newValue,
-			minValue,
-			maxValue
+		frame.MouseEnter:Connect(function()
+			tween(frame,{BackgroundColor3=COLORS.CardHover},.15)
+		end)
+
+		frame.MouseLeave:Connect(function()
+			tween(frame,{BackgroundColor3=COLORS.Card},.15)
+		end)
+
+		return frame,label
+	end
+
+	local function bindKey(options,fallback)
+		local key=options.Key or options.G
+		local value=options.Default
+
+		if value==nil then
+			value=fallback
+		end
+
+		if key then
+			if Config[key]==nil then
+				Config[key]=value
+			end
+
+			value=Config[key]
+		end
+
+		return key,value
+	end
+
+	local function publish(options,key,value)
+		if key then
+			Config[key]=value
+			saveConfig()
+		end
+
+		if options.G then
+			setGlobal(options.G,value)
+		end
+
+		safeCall(options.Callback,value)
+	end
+
+	local function applyInitial(options,key,value)
+		if key then
+			task.defer(function()
+				if options.G then
+					setGlobal(options.G,value)
+				end
+
+				safeCall(options.Callback,value)
+			end)
+		end
+	end
+
+	function api:Title(text)
+		local label=createLabel(
+			page,text,
+			UDim2.new(1,0,0,32),UDim2.new(),
+			Enum.Font.GothamBold,20,COLORS.Text
+		)
+		label.LayoutOrder=nextOrder()
+		return label
+	end
+
+	function api:Section(text)
+		local frame=newFrame(42,true)
+
+		createLabel(
+			frame,text,
+			UDim2.new(1,0,0,30),UDim2.fromOffset(0,6),
+			Enum.Font.GothamBold,18,COLORS.Text,
+			Enum.TextXAlignment.Center
 		)
 
-		newValue=math.floor(newValue+0.5)
+		local line=Instance.new("Frame")
+		line.Size=UDim2.new(1,0,0,1)
+		line.Position=UDim2.new(0,0,1,-1)
+		line.BackgroundColor3=COLORS.Border
+		line.BorderSizePixel=0
+		line.Parent=frame
 
-		value=newValue
+		return frame
+	end
+
+	function api:Paragraph(options)
+		options=options or {}
+
+		local frame=Instance.new("Frame")
+		frame.Size=UDim2.new(1,0,0,44)
+		frame.AutomaticSize=Enum.AutomaticSize.Y
+		frame.BackgroundColor3=COLORS.Card
+		frame.BorderSizePixel=0
+		frame.LayoutOrder=nextOrder()
+		frame.Parent=page
+
+		createCorner(frame,10)
+		createStroke(frame,COLORS.Border,.15,1)
+
+		local padding2=Instance.new("UIPadding")
+		padding2.PaddingLeft=UDim.new(0,16)
+		padding2.PaddingRight=UDim.new(0,16)
+		padding2.PaddingTop=UDim.new(0,8)
+		padding2.PaddingBottom=UDim.new(0,8)
+		padding2.Parent=frame
+
+		local list=Instance.new("UIListLayout")
+		list.SortOrder=Enum.SortOrder.LayoutOrder
+		list.Padding=UDim.new(0,2)
+		list.Parent=frame
+
+		local titleLabel=createLabel(
+			frame,tostring(options.Name or ""),
+			UDim2.new(1,0,0,18),UDim2.new(),
+			Enum.Font.GothamMedium,13,COLORS.Text
+		)
+		titleLabel.LayoutOrder=1
+
+		local bodyLabel=createLabel(
+			frame,tostring(options.Content or ""),
+			UDim2.new(1,0,0,0),UDim2.new(),
+			Enum.Font.Gotham,12,COLORS.TextDim
+		)
+		bodyLabel.AutomaticSize=Enum.AutomaticSize.Y
+		bodyLabel.TextWrapped=true
+		bodyLabel.TextYAlignment=Enum.TextYAlignment.Top
+		bodyLabel.LayoutOrder=2
+		bodyLabel.Visible=options.Content~=nil
+
+		local object={Frame=frame}
+
+		function object:Set(text)
+			bodyLabel.Visible=true
+			bodyLabel.Text=tostring(text)
+		end
+
+		object.SetDesc=object.Set
+
+		function object:SetTitle(text)
+			titleLabel.Text=tostring(text)
+		end
+
+		function object:Destroy()
+			frame:Destroy()
+		end
+
+		return object
+	end
+
+	function api:Toggle(options)
+		local key,value=bindKey(options,false)
+		local hasDesc=options.Desc~=nil
+		local card,label=newCard(hasDesc and 56 or 44,options.Name)
+
+		if hasDesc then
+			label.Size=UDim2.new(1,-64,0,22)
+			label.Position=UDim2.fromOffset(16,8)
+
+			local desc=createLabel(
+				card,options.Desc,
+				UDim2.new(1,-64,0,18),UDim2.fromOffset(16,30),
+				Enum.Font.Gotham,11,COLORS.TextDim
+			)
+			desc.TextWrapped=true
+		end
+
+		local setEnabled=createToggleUI(card,value==true,function(enabled)
+			publish(options,key,enabled)
+		end)
+
+		applyInitial(options,key,value==true)
+
+		local object={}
+
+		function object:Set(newValue,fire)
+			setEnabled(newValue==true,fire~=false)
+		end
+
+		return object
+	end
+
+	function api:Button(options)
+		local card=newCard(44,options.Name)
+
+		local function run()
+			safeCall(options.Callback)
+		end
+
+		createRightShopButton(card,run)
+
+		local area=Instance.new("TextButton")
+		area.Size=UDim2.new(1,-60,1,0)
+		area.BackgroundTransparency=1
+		area.BorderSizePixel=0
+		area.Text=""
+		area.AutoButtonColor=false
+		area.ZIndex=5
+		area.Parent=card
+		area.MouseButton1Click:Connect(run)
+
+		return card
+	end
+
+	function api:Input(options)
+		local key,value=bindKey(options,"")
+		local card=newCard(62)
+
+		createLabel(
+			card,options.Name,
+			UDim2.new(1,-32,0,20),UDim2.fromOffset(16,5),
+			Enum.Font.GothamMedium,13,COLORS.Text
+		)
+
+		local input=Instance.new("TextBox")
+		input.Size=UDim2.new(1,-32,0,26)
+		input.Position=UDim2.fromOffset(16,28)
+		input.BackgroundColor3=Color3.fromRGB(29,30,38)
+		input.BorderSizePixel=0
+		input.Text=tostring(value or "")
+		input.PlaceholderText=options.Placeholder or "Nhập tại đây"
+		input.PlaceholderColor3=COLORS.TextDim
+		input.TextColor3=COLORS.Text
+		input.TextSize=12
+		input.Font=Enum.Font.Gotham
+		input.ClearTextOnFocus=false
+		input.TextXAlignment=Enum.TextXAlignment.Left
+		input.Parent=card
+
+		createCorner(input,6)
+		createStroke(input,COLORS.Border,.3,1)
+
+		input.FocusLost:Connect(function()
+			publish(options,key,input.Text)
+		end)
+
+		applyInitial(options,key,tostring(value or ""))
+
+		local object={}
+
+		function object:Set(text)
+			input.Text=tostring(text)
+		end
+
+		return object
+	end
+
+	function api:Slider(options)
+		local minValue=options.Min or 0
+		local maxValue=options.Max or 100
+		local step=options.Step or 1
+		local key,value=bindKey(options,minValue)
+		value=math.clamp(tonumber(value) or minValue,minValue,maxValue)
+
+		local card=newCard(70)
+
+		createLabel(
+			card,options.Name,
+			UDim2.new(1,-100,0,22),UDim2.fromOffset(16,6),
+			Enum.Font.GothamMedium,13,COLORS.Text
+		)
+
+		local valueBox=Instance.new("TextBox")
+		valueBox.Size=UDim2.fromOffset(64,24)
+		valueBox.Position=UDim2.new(1,-80,0,6)
+		valueBox.BackgroundColor3=Color3.fromRGB(29,30,38)
+		valueBox.BorderSizePixel=0
+		valueBox.Text=tostring(value)
+		valueBox.TextColor3=COLORS.Text
+		valueBox.TextSize=12
+		valueBox.Font=Enum.Font.GothamBold
+		valueBox.ClearTextOnFocus=false
+		valueBox.TextXAlignment=Enum.TextXAlignment.Center
+		valueBox.Parent=card
+
+		createCorner(valueBox,7)
+		createStroke(valueBox,COLORS.Border,.25,1)
+
+		local slider=Instance.new("Frame")
+		slider.Size=UDim2.new(1,-32,0,6)
+		slider.Position=UDim2.fromOffset(16,48)
+		slider.BackgroundColor3=Color3.fromRGB(24,26,34)
+		slider.BorderSizePixel=0
+		slider.Parent=card
+
+		createCorner(slider,20)
+
+		local fill=Instance.new("Frame")
+		fill.Size=UDim2.fromScale(0,1)
+		fill.BackgroundColor3=SIDEBAR_ACCENT
+		fill.BorderSizePixel=0
+		fill.Parent=slider
+
+		createCorner(fill,20)
+
+		local knob=Instance.new("Frame")
+		knob.Size=UDim2.fromOffset(12,12)
+		knob.AnchorPoint=Vector2.new(.5,.5)
+		knob.Position=UDim2.new(0,0,.5,0)
+		knob.BackgroundColor3=SIDEBAR_ACCENT
+		knob.BorderSizePixel=0
+		knob.Parent=slider
+
+		createCorner(knob,50)
+
+		local dragButton=Instance.new("TextButton")
+		dragButton.Size=UDim2.new(1,20,1,20)
+		dragButton.Position=UDim2.fromOffset(-10,-10)
+		dragButton.BackgroundTransparency=1
+		dragButton.BorderSizePixel=0
+		dragButton.Text=""
+		dragButton.AutoButtonColor=false
+		dragButton.Parent=slider
+
+		local dragging=false
+
+		local function updateVisual()
+			local alpha=0
+
+			if maxValue>minValue then
+				alpha=math.clamp((value-minValue)/(maxValue-minValue),0,1)
+			end
+
+			fill.Size=UDim2.new(alpha,0,1,0)
+			knob.Position=UDim2.new(alpha,0,.5,0)
+			valueBox.Text=tostring(value)
+		end
+
+		local function setValue(newValue,fire)
+			newValue=tonumber(newValue)
+
+			if not newValue then
+				updateVisual()
+				return
+			end
+
+			value=roundValue(math.clamp(newValue,minValue,maxValue),step)
+			updateVisual()
+
+			if fire~=false then
+				publish(options,key,value)
+			end
+		end
+
+		local function setFromX(x)
+			local width=slider.AbsoluteSize.X
+
+			if width<=0 then
+				return
+			end
+
+			local alpha=math.clamp((x-slider.AbsolutePosition.X)/width,0,1)
+			setValue(minValue+(maxValue-minValue)*alpha,true)
+		end
+
+		dragButton.InputBegan:Connect(function(input)
+			if input.UserInputType==Enum.UserInputType.MouseButton1
+				or input.UserInputType==Enum.UserInputType.Touch then
+
+				dragging=true
+				setFromX(input.Position.X)
+			end
+		end)
+
+		dragButton.InputEnded:Connect(function(input)
+			if input.UserInputType==Enum.UserInputType.MouseButton1
+				or input.UserInputType==Enum.UserInputType.Touch then
+
+				dragging=false
+			end
+		end)
+
+		track(UserInputService.InputChanged:Connect(function(input)
+			if not dragging then
+				return
+			end
+
+			if input.UserInputType==Enum.UserInputType.MouseMovement
+				or input.UserInputType==Enum.UserInputType.Touch then
+
+				setFromX(input.Position.X)
+			end
+		end))
+
+		valueBox.FocusLost:Connect(function()
+			setValue(valueBox.Text,true)
+		end)
 
 		updateVisual()
+		applyInitial(options,key,value)
 
-		if fire~=false and callback then
-			callback(value)
+		local object={}
+
+		function object:Set(newValue,fire)
+			setValue(newValue,fire)
 		end
 
+		function object:Get()
+			return value
+		end
+
+		return object
 	end
 
-	local function setFromMouse(x)
-
-		local startX=slider.AbsolutePosition.X
-		local width=slider.AbsoluteSize.X
-
-		if width<=0 then
-			return
-		end
-
-		local alpha=(x-startX)/width
-		alpha=math.clamp(alpha,0,1)
-
-		local newValue=
-			minValue+
-			(maxValue-minValue)*alpha
-
-		setValue(newValue,true)
-
-	end
-
-	dragButton.InputBegan:Connect(function(input)
-
-		if input.UserInputType==Enum.UserInputType.MouseButton1
-			or input.UserInputType==Enum.UserInputType.Touch then
-
-			dragging=true
-			setFromMouse(input.Position.X)
-
-		end
-
-	end)
-
-	dragButton.InputEnded:Connect(function(input)
-
-		if input.UserInputType==Enum.UserInputType.MouseButton1
-			or input.UserInputType==Enum.UserInputType.Touch then
-
-			dragging=false
-
-		end
-
-	end)
-
-	UserInputService.InputChanged:Connect(function(input)
-
-		if not dragging then
-			return
-		end
-
-		if input.UserInputType~=Enum.UserInputType.MouseMovement
-			and input.UserInputType~=Enum.UserInputType.Touch then
-
-			return
-		end
-
-		setFromMouse(input.Position.X)
-
-	end)
-
-	valueBox.FocusLost:Connect(function()
-
-		local number=tonumber(valueBox.Text)
-
-		if number then
-			setValue(number,true)
-		else
-			updateVisual()
-		end
-
-	end)
-
-	updateVisual()
-
-	return setValue
-end
-
---========================================================
--- SHOP PAGE
---========================================================
-
-local shopTitle=createLabel(
-	shopPage,
-	"Misc Shop",
-	UDim2.new(1,-56,0,28),
-	UDim2.fromOffset(28,58),
-	Enum.Font.GothamBold,
-	18,
-	COLORS.Text,
-	Enum.TextXAlignment.Center
-)
-
-local shopSeparator=Instance.new("Frame")
-shopSeparator.Size=UDim2.new(1,-56,0,1)
-shopSeparator.Position=UDim2.fromOffset(28,88)
-shopSeparator.BackgroundColor3=COLORS.Border
-shopSeparator.BorderSizePixel=0
-shopSeparator.Parent=shopPage
-
--- MISC SHOP
-local redeemCard = createCard(shopPage, "Redeem Code", 100, 44)
-
-createRightShopButton(redeemCard, function()
-    if ShopModule then
-        ShopModule:RedeemCode()
-    end
-end)
-
-local rerollCard = createCard(shopPage, "Reroll Race [2,500 Fragments]", 152, 44)
-
-createRightShopButton(rerollCard, function()
-    if ShopModule then
-        ShopModule:Buy("Reroll Race")
-    end
-end)
-
-local resetStatsCard = createCard(shopPage, "Reset Stats [3,000 Fragments]", 204, 44)
-
-createRightShopButton(resetStatsCard, function()
-    if ShopModule then
-        ShopModule:Buy("Reset Stats")
-    end
-end)
-
-local cyborgCard = createCard(shopPage, "Buy Race Cyborg [3,000 Fragments]", 256, 44)
-
-createRightShopButton(cyborgCard, function()
-    if ShopModule then
-        ShopModule:Buy("Buy Race Cyborg")
-    end
-end)
-
-local ghoulCard = createCard(shopPage, "Buy Race Ghoul [3,000 Fragments]", 308, 44)
-
-createRightShopButton(ghoulCard, function()
-    if ShopModule then
-        ShopModule:Buy("Buy Race Ghoul")
-    end
-end)
-
--- FIGHTING SHOP
-local fightingTitle=createLabel(
-	shopPage,"Fighting Shop",
-	UDim2.new(1,-56,0,28),UDim2.fromOffset(28,368),
-	Enum.Font.GothamBold,18,COLORS.Text,
-	Enum.TextXAlignment.Center
-)
-
-local fightingSeparator=Instance.new("Frame")
-fightingSeparator.Size=UDim2.new(1,-56,0,1)
-fightingSeparator.Position=UDim2.fromOffset(28,398)
-fightingSeparator.BackgroundColor3=COLORS.Border
-fightingSeparator.BorderSizePixel=0
-fightingSeparator.Parent=shopPage
-
-ShopFightingStyleCheckboxes["Dark Step"] = createCheckbox(
-	shopPage,"Dark Step",410,false,
-	function(enabled)
-		if ShopModule then
-			ShopModule:Set("Dark Step",enabled)
-		end
-	end
-)
-
-ShopFightingStyleCheckboxes["Electric"] = createCheckbox(
-	shopPage,"Electric",462,false,
-	function(enabled)
-		if ShopModule then
-			ShopModule:Set("Electric",enabled)
-		end
-	end
-)
-
-ShopFightingStyleCheckboxes["Water Kung Fu"] = createCheckbox(
-	shopPage,"Water Kung Fu",514,false,
-	function(enabled)
-		if ShopModule then
-			ShopModule:Set("Water Kung Fu",enabled)
-		end
-	end
-)
-
-ShopFightingStyleCheckboxes["Dragon Breath"] = createCheckbox(
-	shopPage,"Dragon Breath",566,false,
-	function(enabled)
-		if ShopModule then
-			ShopModule:Set("Dragon Breath",enabled)
-		end
-	end
-)
-
-ShopFightingStyleCheckboxes["Superhuman"] = createCheckbox(
-	shopPage,"Superhuman",618,false,
-	function(enabled)
-		if ShopModule then
-			ShopModule:Set("Superhuman",enabled)
-		end
-	end
-)
-
-ShopFightingStyleCheckboxes["Death Step"] = createCheckbox(
-	shopPage,"Death Step",670,false,
-	function(enabled)
-		if ShopModule then
-			ShopModule:Set("Death Step",enabled)
-		end
-	end
-)
-
-ShopFightingStyleCheckboxes["Sharkman Karate"] = createCheckbox(
-	shopPage,"Sharkman Karate",722,false,
-	function(enabled)
-		if ShopModule then
-			ShopModule:Set("Sharkman Karate",enabled)
-		end
-	end
-)
-
-ShopFightingStyleCheckboxes["Electric Claw"] = createCheckbox(
-	shopPage,"Electric Claw",774,false,
-	function(enabled)
-		if ShopModule then
-			ShopModule:Set("Electric Claw",enabled)
-		end
-	end
-)
-
-ShopFightingStyleCheckboxes["Dragon Talon"] = createCheckbox(
-	shopPage,"Dragon Talon",826,false,
-	function(enabled)
-		if ShopModule then
-			ShopModule:Set("Dragon Talon",enabled)
-		end
-	end
-)
-
-ShopFightingStyleCheckboxes["God Human"] = createCheckbox(
-	shopPage,"God Human",878,false,
-	function(enabled)
-		if ShopModule then
-			ShopModule:Set("God Human",enabled)
-		end
-	end
-)
-
-ShopFightingStyleCheckboxes["Sanguine Art"] = createCheckbox(
-	shopPage,"Sanguine Art",930,false,
-	function(enabled)
-		if ShopModule then
-			ShopModule:Set("Sanguine Art",enabled)
-		end
-	end
-)
-
--- ABILITIES SHOP
-local abilitiesTitle = createLabel(
-    shopPage,"Abilities Shop",
-    UDim2.new(1,-56,0,28),UDim2.fromOffset(28, 990),
-    Enum.Font.GothamBold,18,COLORS.Text,
-    Enum.TextXAlignment.Center
-)
-
-local abilitiesSeparator = Instance.new("Frame")
-abilitiesSeparator.Size = UDim2.new(1, -56, 0, 1)
-abilitiesSeparator.Position = UDim2.fromOffset(28, 1020)
-abilitiesSeparator.BackgroundColor3 = COLORS.Border
-abilitiesSeparator.BorderSizePixel = 0
-abilitiesSeparator.Parent = shopPage
-
-local skyJumpCard = createCard(shopPage, "Sky Jump [10,000 Beli]", 1032, 44)
-
-createRightShopButton(skyJumpCard, function()
-    if ShopModule then
-        ShopModule:Buy("Sky Jump")
-    end
-end)
-
-local busoCard = createCard(shopPage, "Buso Haki [25,000 Beli]", 1084, 44)
-
-createRightShopButton(busoCard, function()
-    if ShopModule then
-        ShopModule:Buy("Buso Haki")
-    end
-end)
-
-local flashStepCard = createCard(shopPage, "Flash Step [100,000 Beli]", 1136, 44)
-
-createRightShopButton(flashStepCard, function()
-    if ShopModule then
-        ShopModule:Buy("Flash Step")
-    end
-end)
-
-local observationCard = createCard(shopPage, "Observation Haki [750,000 Beli]", 1188, 44)
-
-createRightShopButton(observationCard, function()
-    if ShopModule then
-        ShopModule:Buy("Observation Haki")
-    end
-end)
-
-shopPage.CanvasSize = UDim2.fromOffset(0, 1256)
-
---========================================================
--- FARMING PAGE
---========================================================
-
-local FARM_UI = {
-    Background = Color3.fromRGB(24, 24, 30),
-    Border = Color3.fromRGB(39, 40, 48),
-    Input = Color3.fromRGB(37, 38, 46),
-    Accent = Color3.fromRGB(255, 199, 55),
-    Divider = Color3.fromRGB(75, 76, 53),
-}
-
-local function createFarmingRow(name, y, height)
-    local row = Instance.new("Frame")
-    row.Name = name
-    row.Size = UDim2.new(1, -56, 0, height)
-    row.Position = UDim2.fromOffset(28, y)
-    row.BackgroundColor3 = COLORS.Card
-    row.BorderSizePixel = 0
-    row.Parent = farmingPage
-    row.ZIndex = 2
-
-    createCorner(row, 14)
-    createStroke(row, COLORS.Border, 0.15, 1)
-
-    return row
-end
-
-local function createFarmingToggle(labelText, y, configKey)
-    local row = createFarmingRow("FarmToggle_" .. configKey, y, 31)
-
-    local label = createLabel(
-        row,
-        labelText,
-        UDim2.new(1, -48, 1, 0),
-        UDim2.fromOffset(10, 0),
-        Enum.Font.GothamBold,
-        13,
-        COLORS.Text,
-        Enum.TextXAlignment.Left
-    )
-    label.ZIndex = 3
-
-    local toggle = Instance.new("Frame")
-    toggle.Name = "ToggleButton"
-    toggle.Size = UDim2.fromOffset(22, 22)
-    toggle.Position = UDim2.new(1, -10, 0.5, -11)
-    toggle.AnchorPoint = Vector2.new(1, 0)
-    toggle.BackgroundColor3 = Color3.fromRGB(20, 21, 26)
-    toggle.BorderSizePixel = 0
-    toggle.Parent = row
-    toggle.ZIndex = 4
-    createCorner(toggle, 4)
-
-    local stroke = Instance.new("UIStroke")
-    stroke.Name = "ToggleStroke"
-    stroke.Color = FARM_UI.Accent
-    stroke.Thickness = 1.8
-    stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-    stroke.Parent = toggle
-
-    local fill = Instance.new("Frame")
-    fill.Name = "Fill"
-    fill.Position = UDim2.fromOffset(3, 3)
-    fill.Size = UDim2.new(1, -6, 1, -6)
-    fill.BackgroundColor3 = FARM_UI.Accent
-    fill.BorderSizePixel = 0
-    fill.Visible = false
-    fill.ZIndex = 5
-    fill.Parent = toggle
-    createCorner(fill, 2)
-
-    local clickButton = Instance.new("TextButton")
-    clickButton.Name = "ClickButton"
-    clickButton.Size = UDim2.fromScale(1, 1)
-    clickButton.BackgroundTransparency = 1
-    clickButton.BorderSizePixel = 0
-    clickButton.Text = ""
-    clickButton.AutoButtonColor = false
-    clickButton.ZIndex = 6
-    clickButton.Parent = toggle
-
-    local enabled = Config[configKey] == true
-
-    local function updateVisual()
-        fill.Visible = enabled
-        if enabled then
-            fill.Size = UDim2.new(1, -6, 1, -6)
-        end
-    end
-
-    local function setEnabled(value, fireCallback)
-        enabled = value == true
-        updateVisual()
-        if fireCallback ~= false then
-            Config[configKey] = enabled
-            saveConfig()
-        end
-    end
-
-    clickButton.MouseButton1Click:Connect(function()
-        setEnabled(not enabled, true)
-    end)
-
-    clickButton.MouseEnter:Connect(function()
-        tween(stroke, {Thickness = 2.4}, 0.1)
-    end)
-
-    clickButton.MouseLeave:Connect(function()
-        tween(stroke, {Thickness = 1.8}, 0.1)
-    end)
-
-
-	row.MouseEnter:Connect(function()
-		tween(row, {BackgroundColor3 = COLORS.CardHover}, 0.15)
-	end)
-
-	row.MouseLeave:Connect(function()
-		tween(row, {BackgroundColor3 = COLORS.Card}, 0.15)
-	end)
-
-    setEnabled(enabled, false)
-    return setEnabled
-end
-
-local farmSettingsTitle = createLabel(
-	farmingPage,
-	"Settings Farm",
-	UDim2.new(1,-56,0,28),
-	UDim2.fromOffset(28,58),
-	Enum.Font.GothamBold,
-	18,
-	COLORS.Text,
-	Enum.TextXAlignment.Center
-)
-
-local farmSettingsSeparator = Instance.new("Frame")
-farmSettingsSeparator.Size = UDim2.new(1,-56,0,1)
-farmSettingsSeparator.Position = UDim2.fromOffset(28,88)
-farmSettingsSeparator.BackgroundColor3 = COLORS.Border
-farmSettingsSeparator.BorderSizePixel = 0
-farmSettingsSeparator.Parent = farmingPage
-
-local methodRow = createCard(farmingPage, "", 100, 44)
-methodRow.Name = "FarmMethodRow"
-methodRow.ZIndex = 2
-
-local methodLabel = methodRow:FindFirstChildWhichIsA("TextLabel")
-methodLabel.Position = UDim2.fromOffset(16, 0)
-methodLabel.Size = UDim2.new(1, -(16 + 48), 1, 0)
-methodLabel.Font = Enum.Font.GothamMedium
-methodLabel.TextSize = 13
-methodLabel.ZIndex = 3
-
-local methodArrow = createLabel(
-    methodRow,
-    "›",
-    UDim2.new(0, 24, 1, 0),
-    UDim2.new(1, -40, 0, 0),
-    Enum.Font.GothamBold,
-    20,
-    COLORS.Text,
-    Enum.TextXAlignment.Center
-)
-methodArrow.ZIndex = 3
-
-local methodClick = Instance.new("TextButton")
-methodClick.Name = "MethodClickArea"
-methodClick.Size = UDim2.fromScale(1, 1)
-methodClick.BackgroundTransparency = 1
-methodClick.BorderSizePixel = 0
-methodClick.Text = ""
-methodClick.AutoButtonColor = false
-methodClick.ZIndex = 5
-methodClick.Parent = methodRow
-
-local METHOD_OPTION_HEIGHT = 28
-local methodOptions = {"Level Farm", "Katakuri Farm", "Bone Farm", "Tyrant Farm"}
-local methodMenu = Instance.new("Frame")
-methodMenu.Name = "FarmMethodDropdown"
-methodMenu.Size = UDim2.new(1, -56, 0, #methodOptions * METHOD_OPTION_HEIGHT)
-methodMenu.Position = UDim2.fromOffset(28, 148)
-methodMenu.BackgroundColor3 = COLORS.Surface
-methodMenu.BorderSizePixel = 0
-methodMenu.Visible = false
-methodMenu.ClipsDescendants = true
-methodMenu.ZIndex = 20
-methodMenu.Parent = farmingPage
-createCorner(methodMenu, 12)
-createStroke(methodMenu, COLORS.Border, 0, 1)
-
-local function updateMethodLabel()
-    methodLabel.Text = "Select Method Farm: " .. tostring(Config.FarmMethod or "Level Farm")
-end
-
-for index, methodName in ipairs(methodOptions) do
-    local option = Instance.new("TextButton")
-    option.Name = "MethodOption" .. index
-    option.Size = UDim2.new(1, 0, 0, METHOD_OPTION_HEIGHT)
-    option.Position = UDim2.fromOffset(0, (index - 1) * METHOD_OPTION_HEIGHT)
-    option.BackgroundColor3 = COLORS.Card
-    option.BackgroundTransparency = 1
-    option.BorderSizePixel = 0
-    option.Text = methodName
-    option.TextColor3 = COLORS.TextDim
-    option.TextSize = 12
-    option.Font = Enum.Font.GothamMedium
-    option.TextXAlignment = Enum.TextXAlignment.Left
-    option.AutoButtonColor = false
-    option.ZIndex = 21
-    option.Parent = methodMenu
-
-    local optionPadding = Instance.new("UIPadding")
-    optionPadding.PaddingLeft = UDim.new(0, 16)
-    optionPadding.Parent = option
-
-    option.MouseEnter:Connect(function()
-        tween(option, {BackgroundTransparency = 0.3, TextColor3 = COLORS.Text}, 0.1)
-    end)
-    option.MouseLeave:Connect(function()
-        local selected = Config.FarmMethod == methodName
-        tween(option, {
-            BackgroundTransparency = 1,
-            TextColor3 = selected and COLORS.Text or COLORS.TextDim
-        }, 0.1)
-    end)
-    option.MouseButton1Click:Connect(function()
-        Config.FarmMethod = methodName
-        updateMethodLabel()
-        methodMenu.Visible = false
-        saveConfig()
-    end)
-end
-
-methodClick.MouseButton1Click:Connect(function()
-    methodMenu.Visible = not methodMenu.Visible
-
-    for _, option in ipairs(methodMenu:GetChildren()) do
-        if option:IsA("TextButton") then
-            option.TextColor3 = (option.Text == Config.FarmMethod) and COLORS.Text or COLORS.TextDim
-        end
-    end
-end)
-
-createValueSlider(
-    farmingPage,
-    "Distance Farm",
-    152,
-    0,
-    1000,
-    Config.FarmDistance or 300,
-    function(value)
-        Config.FarmDistance = value
-        saveConfig()
-    end
-)
-
-local function createFarmCheckbox(text, y, default, callback)
-    return createCheckbox(farmingPage, text, y, default, callback)
-end
-
-createFarmCheckbox(
-    "Ignore Attack Katakuri",
-    230,
-    Config.IgnoreAttackKatakuri,
-    function(enabled)
-        Config.IgnoreAttackKatakuri = enabled
-        saveConfig()
-    end
-)
-
-createFarmCheckbox(
-    "Auto Quest",
-    282,
-    Config.AutoQuestKatakuriBoneTyrant,
-    function(enabled)
-        Config.AutoQuestKatakuriBoneTyrant = enabled
-        saveConfig()
-    end
-)
-
-createFarmCheckbox(
-    "Start Farm",
-    334,
-    Config.StartFarm,
-    function(enabled)
-        Config.StartFarm = enabled
-        saveConfig()
-    end
-)
-
-updateMethodLabel()
-farmingPage.CanvasSize = UDim2.fromOffset(0, 402)
-
---========================================================
--- ESP PAGE
---========================================================
-
-createCheckbox(
-	espPage,
-	"ESP Island",
-	58,
-	Config.Island,
-	function(enabled)
-		Config.Island=enabled
-
-		if ESPModule then
-			ESPModule:Set("Island",enabled)
-		end
-
-		saveConfig()
-	end
-)
-
-createCheckbox(
-	espPage,
-	"ESP Fruit",
-	110,
-	Config.Fruit,
-	function(enabled)
-		Config.Fruit=enabled
-
-		if ESPModule then
-			ESPModule:Set("Fruit",enabled)
-		end
-
-		saveConfig()
-	end
-)
-
-createCheckbox(
-	espPage,
-	"ESP Player",
-	162,
-	Config.Player,
-	function(enabled)
-		Config.Player=enabled
-
-		if ESPModule then
-			ESPModule:Set("Player",enabled)
-		end
-
-		saveConfig()
-	end
-)
-
-espPage.CanvasSize=UDim2.fromOffset(0,230)
-
---========================================================
--- PVP PAGE
---========================================================
-
-local otherTitle=createLabel(
-	pvpPage,
-	"Other",
-	UDim2.new(1,-56,0,28),
-	UDim2.fromOffset(28,58),
-	Enum.Font.GothamBold,
-	18,
-	COLORS.Text,
-	Enum.TextXAlignment.Center
-)
-
-local otherSeparator=Instance.new("Frame")
-otherSeparator.Size=UDim2.new(1,-56,0,1)
-otherSeparator.Position=UDim2.fromOffset(28,88)
-otherSeparator.BackgroundColor3=COLORS.Border
-otherSeparator.BorderSizePixel=0
-otherSeparator.Parent=pvpPage
-
-createValueSlider(
-	pvpPage,
-	"Input WalkSpeed",
-	100,
-	0,
-	500,
-	Config.WalkSpeed,
-	function(value)
-
-		Config.WalkSpeed=value
-
-		if PVPModule then
-			PVPModule:Set(
-				"WalkSpeed",
-				value
-			)
-		end
-
-		saveConfig()
-	end
-)
-
-createValueSlider(
-	pvpPage,
-	"Input JumpPower",
-	178,
-	0,
-	500,
-	Config.JumpPower,
-	function(value)
-
-		Config.JumpPower=value
-
-		if PVPModule then
-			PVPModule:Set(
-				"JumpPower",
-				value
-			)
-		end
-
-		saveConfig()
-	end
-)
-
-createCheckbox(
-	pvpPage,
-	"Change WalkSpeed",
-	256,
-	Config.ChangeWalkSpeed,
-	function(enabled)
-
-		Config.ChangeWalkSpeed=enabled
-
-		if PVPModule then
-			PVPModule:Set(
-				"ChangeWalkSpeed",
-				enabled
-			)
-		end
-
-		saveConfig()
-	end
-)
-
-createCheckbox(
-	pvpPage,
-	"Change JumpPower",
-	308,
-	Config.ChangeJumpPower,
-	function(enabled)
-
-		Config.ChangeJumpPower=enabled
-
-		if PVPModule then
-			PVPModule:Set(
-				"ChangeJumpPower",
-				enabled
-			)
-		end
-
-		saveConfig()
-	end
-)
-
-createCheckbox(
-	pvpPage,
-	"Walk On Water",
-	360,
-	Config.WalkOnWater,
-	function(enabled)
-
-		Config.WalkOnWater=enabled
-
-		if PVPModule then
-			PVPModule:Set(
-				"WalkOnWater",
-				enabled
-			)
-		end
-
-		saveConfig()
-	end
-)
-
-pvpPage.CanvasSize=UDim2.fromOffset(0,428)
-
---========================================================
--- SETTINGS PAGE
---========================================================
-
-createCheckbox(
-	settingsPage,
-	"White Screen",
-	58,
-	Config.WhiteScreen,
-	function(enabled)
-		Config.WhiteScreen=enabled
-
-		if SettingsModule then
-			SettingsModule:Set("WhiteScreen",enabled)
-		end
-
-		saveConfig()
-	end
-)
-
-createCheckbox(
-	settingsPage,
-	"Black Screen",
-	110,
-	Config.BlackScreen,
-	function(enabled)
-		Config.BlackScreen=enabled
-
-		if SettingsModule then
-			SettingsModule:Set("BlackScreen",enabled)
-		end
-
-		saveConfig()
-	end
-)
-
-createCheckbox(
-	settingsPage,
-	"Remove Notifications",
-	162,
-	Config.RemoveNotifications,
-	function(enabled)
-		Config.RemoveNotifications=enabled
-
-		if SettingsModule then
-			SettingsModule:Set("RemoveNotifications",enabled)
-		end
-
-		saveConfig()
-	end
-)
-
-createCheckbox(
-	settingsPage,
-	"Auto Load Script",
-	214,
-	Config.AutoLoadScript,
-	function(enabled)
-		Config.AutoLoadScript=enabled
-
-		if SettingsModule then
-			SettingsModule:Set("AutoLoadScript",enabled)
-		end
-
-		saveConfig()
-	end
-)
-
-createCheckbox(
-	settingsPage,
-	"Boost FPS",
-	266,
-	Config.BoostFPS,
-	function(enabled)
-		Config.BoostFPS=enabled
-
-		if SettingsModule then
-			SettingsModule:Set("BoostFPS",enabled)
-		end
-
-		saveConfig()
-	end
-)
-
---========================================================
--- WEBHOOK TITLE
---========================================================
-
-createLabel(
-	settingsPage,
-	"Webhook",
-	UDim2.new(1,-56,0,28),
-	UDim2.fromOffset(28,326),
-	Enum.Font.GothamBold,
-	18,
-	COLORS.Text,
-	Enum.TextXAlignment.Center
-)
-
-local webhookSeparator=Instance.new("Frame")
-webhookSeparator.Size=UDim2.new(1,-56,0,1)
-webhookSeparator.Position=UDim2.fromOffset(28,356)
-webhookSeparator.BackgroundColor3=COLORS.Border
-webhookSeparator.BorderSizePixel=0
-webhookSeparator.Parent=settingsPage
-
---========================================================
--- INPUT CARD
---========================================================
-
-local function createInputCard(parent,text,y,value,callback,showToggle,toggleDefault,toggleCallback)
-
-	local card=Instance.new("Frame")
-	card.Size=UDim2.new(1,-56,0,62)
-	card.Position=UDim2.fromOffset(28,y)
-	card.BackgroundColor3=COLORS.Card
-	card.BorderSizePixel=0
-	card.Parent=parent
-
-	createCorner(card,10)
-	createStroke(card,COLORS.Border,.15,1)
-
-	createLabel(
-		card,
-		text,
-		UDim2.new(1,-60,0,20),
-		UDim2.fromOffset(16,5),
-		Enum.Font.GothamMedium,
-		13,
-		COLORS.Text
-	)
-
-	local input=Instance.new("TextBox")
-	input.Size=UDim2.new(1,showToggle and -66 or -32,0,26)
-	input.Position=UDim2.fromOffset(16,28)
-	input.BackgroundColor3=Color3.fromRGB(29,30,38)
-	input.BorderSizePixel=0
-	input.Text=value or ""
-	input.PlaceholderText="Type here"
-	input.PlaceholderColor3=COLORS.TextDim
-	input.TextColor3=COLORS.Text
-	input.TextSize=12
-	input.Font=Enum.Font.Gotham
-	input.ClearTextOnFocus=false
-	input.TextXAlignment=Enum.TextXAlignment.Left
-	input.Parent=card
-
-	createCorner(input,6)
-	createStroke(input,COLORS.Border,.3,1)
-
-	input.FocusLost:Connect(function()
-		if callback then
-			callback(input.Text)
-		end
-	end)
-
-	if showToggle then
-		createToggleUI(
-			card,
-			toggleDefault,
-			function(enabled)
-				if toggleCallback then
-					toggleCallback(enabled)
-				end
+	function api:Dropdown(options)
+		local multi=options.Multi==true
+		local list=options.Options or {}
+		local fallback=multi and {} or list[1]
+		local key,value=bindKey(options,fallback)
+
+		if multi then
+			if type(value)~="table" then
+				value={}
 			end
+		elseif type(value)=="table" then
+			value=value[1]
+		end
+
+		local holder=Instance.new("Frame")
+		holder.Size=UDim2.new(1,0,0,44)
+		holder.AutomaticSize=Enum.AutomaticSize.Y
+		holder.BackgroundColor3=COLORS.Card
+		holder.BorderSizePixel=0
+		holder.ClipsDescendants=true
+		holder.LayoutOrder=nextOrder()
+		holder.Parent=page
+
+		createCorner(holder,10)
+		createStroke(holder,COLORS.Border,.15,1)
+
+		local holderLayout=Instance.new("UIListLayout")
+		holderLayout.SortOrder=Enum.SortOrder.LayoutOrder
+		holderLayout.Parent=holder
+
+		local header=Instance.new("TextButton")
+		header.Size=UDim2.new(1,0,0,44)
+		header.BackgroundTransparency=1
+		header.BorderSizePixel=0
+		header.Text=""
+		header.AutoButtonColor=false
+		header.LayoutOrder=1
+		header.Parent=holder
+
+		local headerLabel=createLabel(
+			header,"",
+			UDim2.new(1,-64,1,0),UDim2.fromOffset(16,0),
+			Enum.Font.GothamMedium,13,COLORS.Text
 		)
+		headerLabel.TextTruncate=Enum.TextTruncate.AtEnd
+
+		local arrow=createLabel(
+			header,"›",
+			UDim2.fromOffset(24,44),UDim2.new(1,-40,0,0),
+			Enum.Font.GothamBold,20,COLORS.Text,
+			Enum.TextXAlignment.Center
+		)
+
+		local optionHolder=Instance.new("Frame")
+		optionHolder.Size=UDim2.new(1,0,0,0)
+		optionHolder.AutomaticSize=Enum.AutomaticSize.Y
+		optionHolder.BackgroundTransparency=1
+		optionHolder.BorderSizePixel=0
+		optionHolder.Visible=false
+		optionHolder.LayoutOrder=2
+		optionHolder.Parent=holder
+
+		local optionLayout=Instance.new("UIListLayout")
+		optionLayout.SortOrder=Enum.SortOrder.LayoutOrder
+		optionLayout.Parent=optionHolder
+
+		local optionButtons={}
+
+		local function isSelected(name)
+			if multi then
+				return table.find(value,name)~=nil
+			end
+
+			return value==name
+		end
+
+		local function refreshText()
+			local shown
+
+			if multi then
+				shown=#value>0 and table.concat(value,", ") or "Chưa chọn"
+			else
+				shown=tostring(value or "Chưa chọn")
+			end
+
+			headerLabel.Text=tostring(options.Name)..": "..shown
+
+			for name,button in pairs(optionButtons) do
+				button.TextColor3=isSelected(name) and COLORS.Text or COLORS.TextDim
+			end
+		end
+
+		local function choose(name)
+			if multi then
+				local index=table.find(value,name)
+
+				if index then
+					table.remove(value,index)
+				else
+					table.insert(value,name)
+				end
+			else
+				value=name
+				optionHolder.Visible=false
+				arrow.Rotation=0
+			end
+
+			refreshText()
+			publish(options,key,value)
+		end
+
+		local function rebuild(newList)
+			list=newList or {}
+
+			for _,button in pairs(optionButtons) do
+				button:Destroy()
+			end
+
+			table.clear(optionButtons)
+
+			for index,name in ipairs(list) do
+				local button=Instance.new("TextButton")
+				button.Size=UDim2.new(1,0,0,30)
+				button.BackgroundTransparency=1
+				button.BorderSizePixel=0
+				button.Text=tostring(name)
+				button.TextSize=12
+				button.Font=Enum.Font.GothamMedium
+				button.TextXAlignment=Enum.TextXAlignment.Left
+				button.AutoButtonColor=false
+				button.LayoutOrder=index
+				button.Parent=optionHolder
+
+				local pad=Instance.new("UIPadding")
+				pad.PaddingLeft=UDim.new(0,28)
+				pad.Parent=button
+
+				button.MouseEnter:Connect(function()
+					tween(button,{BackgroundTransparency=.7,BackgroundColor3=COLORS.SurfaceLight},.1)
+				end)
+
+				button.MouseLeave:Connect(function()
+					tween(button,{BackgroundTransparency=1},.1)
+				end)
+
+				button.MouseButton1Click:Connect(function()
+					choose(name)
+				end)
+
+				optionButtons[name]=button
+			end
+
+			refreshText()
+		end
+
+		header.MouseButton1Click:Connect(function()
+			optionHolder.Visible=not optionHolder.Visible
+			arrow.Rotation=optionHolder.Visible and 90 or 0
+		end)
+
+		rebuild(list)
+		applyInitial(options,key,value)
+
+		local object={}
+
+		function object:SetOptions(newList)
+			rebuild(newList)
+		end
+
+		function object:Set(newValue,fire)
+			value=newValue
+			refreshText()
+
+			if fire~=false then
+				publish(options,key,value)
+			end
+		end
+
+		function object:Get()
+			return value
+		end
+
+		return object
 	end
 
-	return input
+	return api
 end
 
---========================================================
--- WEBHOOK INPUT
---========================================================
+local Loading={}
 
-local webhookUrlInput=createInputCard(
-	settingsPage,
-	"Input Url Webhook",
-	368,
-	Config.WebhookURL,
-	function(text)
-		Config.WebhookURL=text
-		saveConfig()
+local function showTabError(api,message)
+	api:Paragraph({
+		Name="Không tải được tab này",
+		Content=tostring(message)
+	})
+end
+
+local function buildTab(tab)
+	local api=Loading[tab.id]
+	local placeholder=api:Paragraph({Name="Đang tải...",Content=tab.title})
+
+	local ok,builder=pcall(fetchChunk,tab.file)
+
+	placeholder:Destroy()
+
+	if not ok or type(builder)~="function" then
+		warn("[LPT Hub] Failed to load "..tab.file..": ",builder)
+		showTabError(api,builder)
+		return
 	end
-)
 
-local webhookPingInput=createInputCard(
-	settingsPage,
-	"Input Discord Ping (Everyone/ID Role)",
-	438,
-	Config.WebhookPing,
-	function(text)
-		Config.WebhookPing=text
-		saveConfig()
-	end,
-	true,
-	Config.WebhookPingEnabled,
-	function(enabled)
-		Config.WebhookPingEnabled=enabled
-		saveConfig()
+	TabBuilders[tab.id]=builder
+
+	local built,err=pcall(builder,api,Ctx)
+
+	if not built then
+		warn("[LPT Hub] Failed to build "..tab.file..": ",err)
+		showTabError(api,err)
 	end
-)
+end
 
---========================================================
--- WEBHOOK OPTIONS
---========================================================
-
-createCheckbox(
-	settingsPage,
-	"Noti Profile",
-	512,
-	Config.WebhookNotiProfile,
-	function(enabled)
-		Config.WebhookNotiProfile=enabled
-		saveConfig()
-	end
-)
-
-createCheckbox(
-	settingsPage,
-	"Webhook Store Fruit",
-	564,
-	Config.WebhookStoreFruit,
-	function(enabled)
-		Config.WebhookStoreFruit=enabled
-		saveConfig()
-	end
-)
-
---========================================================
--- SELECT RARITY
---========================================================
-
-local rarities={
-	"Common",
-	"Uncommon",
-	"Rare",
-	"Legendary",
-	"Mythical"
+local TABS={
+	{id="CuaHang",title="Cửa hàng",file="CuaHang"},
+	{id="TrangThai",title="Trạng thái và máy chủ",file="TrangThai"},
+	{id="NhanVat",title="Nhân vật",file="NhanVat"},
+	{id="CaiDatFarm",title="Cài đặt farm",file="CaiDatFarm"},
+	{id="KyNang",title="Chọn và giữ kỹ năng",file="KyNang"},
+	{id="Farm",title="Farm",file="Farm"},
+	{id="FarmKetHop",title="Farm kết hợp",file="FarmKetHop"},
+	{id="FarmKhac",title="Farm khác",file="FarmKhac"},
+	{id="TraiRaid",title="Trái, Raid và Dungeon",file="TraiRaid"},
+	{id="SuKienBien",title="Sự kiện biển",file="SuKienBien"},
+	{id="NangCapToc",title="Nâng cấp tộc",file="NangCapToc"},
+	{id="VatPham",title="Lấy và nâng cấp vật phẩm",file="VatPham"},
+	{id="NuiLua",title="Sự kiện núi lửa",file="NuiLua"},
+	{id="ESP",title="ESP",file="ESP"},
+	{id="PvP",title="PvP",file="PvP"},
+	{id="Webhook",title="Tab Webhook",file="Webhook"},
+	{id="CaiDat",title="Cài đặt",file="CaiDat"}
 }
 
-local rarityCard=createCard(
-	settingsPage,
-	"Select Rarity Fruit: "..tostring(Config.WebhookRarity or "Common"),
-	616,
-	44
-)
-
-local rarityLabel=rarityCard:FindFirstChildWhichIsA("TextLabel")
-
-local rarityArrow=createLabel(
-	rarityCard,
-	"›",
-	UDim2.new(0,24,1,0),
-	UDim2.new(1,-40,0,0),
-	Enum.Font.GothamBold,
-	20,
-	COLORS.Text,
-	Enum.TextXAlignment.Center
-)
-
-local rarityButton=Instance.new("TextButton")
-rarityButton.Size=UDim2.fromScale(1,1)
-rarityButton.BackgroundTransparency=1
-rarityButton.BorderSizePixel=0
-rarityButton.Text=""
-rarityButton.Parent=rarityCard
-
-rarityButton.MouseButton1Click:Connect(function()
-
-	local current=Config.WebhookRarity or "Common"
-	local index=1
-
-	for i,name in ipairs(rarities) do
-		if name==current then
-			index=i
-			break
-		end
-	end
-
-	index=index+1
-
-	if index>#rarities then
-		index=1
-	end
-
-	Config.WebhookRarity=rarities[index]
-
-	if rarityLabel then
-		rarityLabel.Text="Select Rarity Fruit: "..Config.WebhookRarity
-	end
-
-	saveConfig()
-end)
-
-createCheckbox(
-	settingsPage,
-	"Webhook Find Prehistoric Island",
-	668,
-	Config.WebhookFindPrehistoricIsland,
-	function(enabled)
-		Config.WebhookFindPrehistoricIsland=enabled
-		saveConfig()
-	end
-)
-
-createCheckbox(
-	settingsPage,
-	"Webhook Find Leviathan",
-	720,
-	Config.WebhookFindLeviathan,
-	function(enabled)
-		Config.WebhookFindLeviathan=enabled
-		saveConfig()
-	end
-)
-
-createCheckbox(
-	settingsPage,
-	"Webhook Destroy IDK",
-	772,
-	Config.WebhookDestroyIDK,
-	function(enabled)
-		Config.WebhookDestroyIDK=enabled
-		saveConfig()
-	end
-)
-
-createCheckbox(
-	settingsPage,
-	"Webhook Find Mirage",
-	824,
-	Config.WebhookFindMirage,
-	function(enabled)
-		Config.WebhookFindMirage=enabled
-		saveConfig()
-	end
-)
-
-settingsPage.CanvasSize=UDim2.fromOffset(0,892)
-
---========================================================
--- SIDEBAR MENU
---========================================================
-
-local menuItems = {
-	{"Shop","Shop"},
-	{"Farming","Farming"},
-	{"ESP","ESP"},
-	{"PVP","PVP"},
-	{"Settings","Settings"}
-}
+local BUTTON_HEIGHT=38
+local BUTTON_STEP=44
 
 local sidebarButtons={}
 local currentPage=nil
 local indicator=nil
-
-local function moduleAvailable(name)
-	return ModuleLoaded[name]==true
-end
 
 local function selectPage(name)
 	if not pages[name] then return end
@@ -2246,12 +1482,12 @@ local function selectPage(name)
 	local data=sidebarButtons[name]
 
 	if data then
-		local targetY=data.button.Position.Y.Offset+7
+		local targetY=data.button.Position.Y.Offset+8
 
 		if not indicator then
 			indicator=Instance.new("Frame")
 			indicator.Name="ActiveIndicator"
-			indicator.Size=UDim2.fromOffset(4,28)
+			indicator.Size=UDim2.fromOffset(4,22)
 			indicator.Position=UDim2.fromOffset(12,targetY)
 			indicator.BackgroundColor3=SIDEBAR_ACCENT
 			indicator.BorderSizePixel=0
@@ -2267,11 +1503,11 @@ local function selectPage(name)
 	currentPage=name
 end
 
-local function createSidebarButton(text,order,pageName)
+local function createSidebarButton(tab,order)
 	local button=Instance.new("TextButton")
-	button.Name=pageName.."Button"
-	button.Size=UDim2.new(1,-24,0,42)
-	button.Position=UDim2.fromOffset(12,12+(order-1)*49)
+	button.Name=tab.id.."Button"
+	button.Size=UDim2.new(1,-24,0,BUTTON_HEIGHT)
+	button.Position=UDim2.fromOffset(12,8+(order-1)*BUTTON_STEP)
 	button.BackgroundColor3=COLORS.SurfaceLight
 	button.BackgroundTransparency=1
 	button.BorderSizePixel=0
@@ -2282,110 +1518,46 @@ local function createSidebarButton(text,order,pageName)
 
 	createCorner(button,7)
 
-	local label=createLabel(button,text,UDim2.new(1,-32,1,0),UDim2.fromOffset(18,0),Enum.Font.GothamBold,14,COLORS.TextDim)
+	local label=createLabel(
+		button,tab.title,
+		UDim2.new(1,-32,1,0),UDim2.fromOffset(18,0),
+		Enum.Font.GothamBold,13,COLORS.TextDim
+	)
 
 	label.ZIndex=6
+	label.TextTruncate=Enum.TextTruncate.AtEnd
 
-	sidebarButtons[pageName]={button=button,label=label}
+	sidebarButtons[tab.id]={button=button,label=label}
 
 	button.MouseEnter:Connect(function()
-		if currentPage~=pageName then
+		if currentPage~=tab.id then
 			tween(button,{BackgroundTransparency=.72},.15)
 			tween(label,{TextColor3=COLORS.Text},.15)
 		end
 	end)
 
 	button.MouseLeave:Connect(function()
-		if currentPage~=pageName then
+		if currentPage~=tab.id then
 			tween(button,{BackgroundTransparency=1},.15)
 			tween(label,{TextColor3=COLORS.TextDim},.15)
 		end
 	end)
 
 	button.MouseButton1Click:Connect(function()
-		selectPage(pageName)
+		selectPage(tab.id)
 	end)
 end
 
-refreshSidebar=function()
+sidebarContainer.CanvasSize=UDim2.fromOffset(0,16+#TABS*BUTTON_STEP)
 
-	local oldCurrent=currentPage
-
-	for _,data in pairs(sidebarButtons) do
-
-		if data.button
-			and data.button.Parent then
-
-			data.button:Destroy()
-
-		end
-	end
-
-	table.clear(sidebarButtons)
-
-	if indicator and indicator.Parent then
-
-		indicator:Destroy()
-
-	end
-
-	indicator=nil
-
-	local order=0
-
-	for _,item in ipairs(menuItems) do
-
-		local pageName=item[1]
-		local title=item[2]
-
-		if ModuleLoaded[pageName] then
-
-			order+=1
-
-			createSidebarButton(title,order,pageName)
-
-		end
-	end
-
-	local targetPage=nil
-
-	if oldCurrent
-		and ModuleLoaded[oldCurrent] then
-
-		targetPage=oldCurrent
-
-	else
-
-		for _,item in ipairs(menuItems) do
-
-			if ModuleLoaded[item[1]] then
-
-				targetPage=item[1]
-				break
-
-			end
-		end
-	end
-
-	if targetPage then
-
-		currentPage=nil
-		selectPage(targetPage)
-
-	else
-
-		for _,page in pairs(pages) do
-			page.Visible=false
-		end
-
-		currentPage=nil
-
-	end
+for order,tab in ipairs(TABS) do
+	local api=createPage(tab.id,tab.title)
+	api:Title(tab.title)
+	Loading[tab.id]=api
+	createSidebarButton(tab,order)
 end
 
---========================================================
--- WINDOW STATE
---========================================================
+selectPage(TABS[1].id)
 
 local maximized=false
 local minimized=false
@@ -2517,10 +1689,6 @@ topBar.InputBegan:Connect(function(input)
 	end
 end)
 
---========================================================
--- DRAG
---========================================================
-
 local dragging=false
 local dragStart=nil
 local startPosition=nil
@@ -2570,30 +1738,26 @@ close.MouseButton1Click:Connect(function()
 
 	saveConfig()
 
-	if ShopModule then
-		if ShopModule.Destroy then
-			ShopModule:Destroy()
+	for _,callback in ipairs(CloseHandlers) do
+		pcall(callback)
+	end
+
+	for _,connection in ipairs(Connections) do
+		pcall(function()
+			connection:Disconnect()
+		end)
+	end
+
+	for _,module in pairs(ModuleCache) do
+		if type(module)=="table" and type(module.Destroy)=="function" then
+			pcall(function()
+				module:Destroy()
+			end)
 		end
-
-		ShopModule=nil
 	end
 
-	if ESPModule then
-		ESPModule:Destroy()
-		ESPModule=nil
-	end
-
-	if PVPModule then
-		if PVPModule.Destroy then
-			PVPModule:Destroy()
-		end
-
-		PVPModule=nil
-	end
-
-	if SettingsModule then
-		SettingsModule:Destroy()
-		SettingsModule=nil
+	for name in pairs(GFlags) do
+		_G[name]=nil
 	end
 
 	if gui and gui.Parent then
@@ -2601,10 +1765,9 @@ close.MouseButton1Click:Connect(function()
 	end
 end)
 
-loadModule("Shop")
-loadModule("PVP")
-loadModule("ESP")
-loadModule("Settings")
-
-refreshSidebar()
-updateButtons()
+for index,tab in ipairs(TABS) do
+	task.spawn(function()
+		task.wait((index-1)*0.08)
+		buildTab(tab)
+	end)
+end
