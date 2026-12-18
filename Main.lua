@@ -6,6 +6,22 @@ local HttpService = game:GetService("HttpService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Stats = game:GetService("Stats")
 
+local function getEnv()
+    local ok, env = pcall(function()
+        return getgenv()
+    end)
+    if ok and type(env) == "table" then
+        return env
+    end
+    return _G
+end
+
+local auth = getEnv().LPTHubAuth
+if type(auth) ~= "table" or auth.Verified ~= true then
+    warn("LPT Hub: hãy chạy KeyUI để xác thực key trước khi mở Main.")
+    return
+end
+
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 
@@ -36,28 +52,14 @@ local pageByName = {}
 local RAW_LINK = "https://raw.githubusercontent.com/lyphucthien/LPT-Hub/main/"
 
 local Games = {
-    -- Game dùng một file:
-    -- {
-    --     Name = "Tên game",
-    --     Match = {"tên game để nhận diện"},
-    --     Ids = {123456789}, -- PlaceId hoặc GameId; có thể để {}
-    --     Tabs = "Games/TenGame/Main.lua"
-    -- },
-
-    -- Game dùng nhiều file, mỗi file có thể tạo một tab riêng:
-    -- {
-    --     Name = "Tên game khác",
-    --     Match = {"tên game khác"},
-    --     Ids = {},
-    --     Tabs = {
-    --         "Games/TenGameKhac/Farm.lua",
-    --         "Games/TenGameKhac/Event.lua",
-    --         "Games/TenGameKhac/Teleport.lua"
-    --     }
-    -- },
+    {
+        Name = "Build an Ant Empire",
+        PlaceIds = {},
+        Tabs = "Games/BuildAnAntEmpire/Main.lua"
+    }
 }
 
-local UNIVERSAL_SCRIPT = {Script%20Supports%20All%20Games.lua}
+local UNIVERSAL_SCRIPT = "Script%20Supports%20All%20Games.lua"
 
 local FOLDER = "LPT Hub"
 local FILE = FOLDER .. "/Config.json"
@@ -596,6 +598,125 @@ function PageApi:Button(opt)
         safeCall(opt.Callback)
     end)
     refreshCounter(page)
+end
+
+function PageApi:Slider(opt)
+    local page = self.page
+    local key = page.name .. "/" .. (opt.Key or opt.Name)
+    local minV = opt.Min or 0
+    local maxV = opt.Max or 100
+    local value = tonumber(config[key])
+    if value == nil then value = opt.Default or minV end
+    value = math.clamp(math.floor(value + .5), minV, maxV)
+    config[key] = value
+
+    page.itemCount = page.itemCount + 1
+    page.order = page.order + 1
+
+    local row = make("Frame", {
+        Size = UDim2.new(1, 0, 0, 74),
+        BackgroundColor3 = C.Card,
+        BorderSizePixel = 0,
+        LayoutOrder = page.order
+    }, page.frame)
+    corner(row, 12)
+    stroke(row, C.Line, 0, 1)
+
+    text(row, {
+        Position = UDim2.fromOffset(16, 10),
+        Size = UDim2.new(1, -90, 0, 18),
+        Text = opt.Name,
+        Font = Enum.Font.GothamBold,
+        TextSize = 14,
+        TextTruncate = Enum.TextTruncate.AtEnd
+    })
+    local valueLabel = text(row, {
+        AnchorPoint = Vector2.new(1, 0),
+        Position = UDim2.new(1, -16, 0, 10),
+        Size = UDim2.fromOffset(60, 18),
+        Text = tostring(value),
+        Font = Enum.Font.GothamBold,
+        TextSize = 14,
+        TextXAlignment = Enum.TextXAlignment.Right
+    })
+
+    local bar = make("Frame", {
+        Position = UDim2.fromOffset(16, 48),
+        Size = UDim2.new(1, -32, 0, 6),
+        BackgroundColor3 = Color3.fromRGB(45, 49, 60),
+        BorderSizePixel = 0,
+        Active = true
+    }, row)
+    corner(bar, 3)
+    local fill = make("Frame", {
+        Size = UDim2.new(0, 0, 1, 0),
+        BackgroundColor3 = C.White,
+        BorderSizePixel = 0
+    }, bar)
+    corner(fill, 3)
+    local knob = make("Frame", {
+        AnchorPoint = Vector2.new(.5, .5),
+        Size = UDim2.fromOffset(16, 16),
+        BackgroundColor3 = C.White,
+        BorderSizePixel = 0,
+        Active = true,
+        ZIndex = 2
+    }, bar)
+    corner(knob, 8)
+    stroke(knob, C.Background, 0, 2)
+
+    local function render(v)
+        local f = (v - minV) / math.max(maxV - minV, 1)
+        fill.Size = UDim2.new(f, 0, 1, 0)
+        knob.Position = UDim2.new(f, 0, .5, 0)
+        valueLabel.Text = tostring(v)
+    end
+
+    local function setValue(v, fire)
+        v = math.clamp(math.floor(v + .5), minV, maxV)
+        value = v
+        config[key] = v
+        render(v)
+        if fire then safeCall(opt.Callback, v) end
+    end
+
+    local function fromInput(input)
+        local w = bar.AbsoluteSize.X
+        if w <= 0 then return end
+        local f = math.clamp((input.Position.X - bar.AbsolutePosition.X) / w, 0, 1)
+        setValue(minV + f * (maxV - minV), true)
+    end
+
+    local dragging = false
+    local function begin(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            fromInput(input)
+        end
+    end
+    bar.InputBegan:Connect(begin)
+    knob.InputBegan:Connect(begin)
+
+    track(UserInputService.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            fromInput(input)
+        end
+    end))
+    track(UserInputService.InputEnded:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+            dragging = false
+            saveConfig()
+        end
+    end))
+
+    render(value)
+    safeCall(opt.Callback, value)
+    refreshCounter(page)
+
+    return {
+        Set = function(_, v) setValue(v, true) saveConfig() end,
+        Get = function() return value end
+    }
 end
 
 local function fpsColor(v)
@@ -1297,9 +1418,7 @@ end)
 
 Hub.Player = player
 Hub.Gui = gui
-pcall(function()
-    if getgenv then getgenv().LPTHub = Hub else _G.LPTHub = Hub end
-end)
+getEnv().LPTHub = Hub
 
 if hasFs then
     pcall(function()
@@ -1307,9 +1426,6 @@ if hasFs then
     end)
 end
 
--- ============================================================
--- GAME DETECTION + RAW MULTI-FILE LOADER
--- ============================================================
 local function detectGame()
     local placeId = tonumber(game.PlaceId)
 
@@ -1431,12 +1547,10 @@ task.spawn(function()
 
     if found then
         Hub:Notify("Đã nhận diện: " .. tostring(found.Name))
-
-        appendScripts(queue,found.Tabs,found.Name or info.Name)
+        appendScripts(queue, found.Tabs, found.Name or info.Name)
     else
         Hub:Notify("Game chưa hỗ trợ. Đang tải Universal...")
-
-        appendScripts(queue,UNIVERSAL_SCRIPT,"Universal")
+        appendScripts(queue, UNIVERSAL_SCRIPT, "Universal")
     end
 
     local loadedCount = 0
