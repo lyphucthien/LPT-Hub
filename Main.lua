@@ -49,7 +49,7 @@ local C = {
 local pages = {}
 local pageByName = {}
 
-local RAW_LINK = "https://raw.githubusercontent.com/lyphucthien/LPT-Hub/main/"
+local RAW_LINK = "https://raw.githubusercontent.com/lyphucthien/LPT-Hub/refs/heads/main/"
 
 local Games = {
     {
