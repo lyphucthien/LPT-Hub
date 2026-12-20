@@ -211,7 +211,7 @@ local rim = make("Frame", {
     ZIndex = 50
 }, holder)
 local rimCorner = corner(rim, NORMAL_RADIUS)
-stroke(rim, Color3.fromRGB(255, 255, 255), .0.9, 7)
+stroke(rim, Color3.fromRGB(255, 255, 255), .0.9, 3)
 
 local topCorner = nil
 
