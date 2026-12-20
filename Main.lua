@@ -49,7 +49,7 @@ local C = {
 local pages = {}
 local pageByName = {}
 
-local RAW_LINK = "https://raw.githubusercontent.com/lyphucthien/LPT-Hub/refs/heads/main/"
+local RAW_LINK = "https://raw.githubusercontent.com/lyphucthien/LPT-Hub/main/"
 
 local Games = {
     {
@@ -522,28 +522,26 @@ function PageApi:Toggle(opt)
     local box = make("Frame", {
         AnchorPoint = Vector2.new(1, .5),
         Position = UDim2.new(1, -16, .5, 0),
-        Size = UDim2.fromOffset(20, 20),
-        BackgroundColor3 = C.White,
-        BackgroundTransparency = 1,
+        Size = UDim2.fromOffset(24, 24),
+        BackgroundColor3 = Color3.fromRGB(20, 20, 25),
         BorderSizePixel = 0
     }, row)
-    corner(box, 6)
-    local boxStroke = stroke(box, C.Mute, 0, 2)
-    local inner = make("Frame", {
+    corner(box, 4)
+    local boxStroke = stroke(box, C.White, 0, 2.5)
+    local fill = make("Frame", {
         AnchorPoint = Vector2.new(.5, .5),
         Position = UDim2.fromScale(.5, .5),
         Size = UDim2.fromOffset(0, 0),
-        BackgroundColor3 = C.Background,
-        BorderSizePixel = 0
+        BackgroundColor3 = C.White,
+        BorderSizePixel = 0,
+        ZIndex = 2
     }, box)
-    corner(inner, 2)
+    corner(fill, 2)
 
     local function apply(on)
         tween(row, {BackgroundColor3 = on and C.CardOn or C.Card}, .18)
         tween(rowStroke, {Color = on and Color3.fromRGB(125, 131, 144) or C.Line}, .18)
-        tween(box, {BackgroundTransparency = on and 0 or 1}, .18)
-        tween(boxStroke, {Color = on and C.White or C.Mute}, .18)
-        tween(inner, {Size = on and UDim2.fromOffset(8, 8) or UDim2.fromOffset(0, 0)}, .18)
+        tween(fill, {Size = on and UDim2.new(1, -4.8, 1, -4.8) or UDim2.fromOffset(0, 0)}, .18)
     end
 
     local function set(value)
@@ -556,9 +554,11 @@ function PageApi:Toggle(opt)
 
     apply(config[key] == true)
     row.MouseEnter:Connect(function()
+        tween(boxStroke, {Thickness = 3}, .12)
         if not config[key] then tween(row, {BackgroundColor3 = C.CardHover}, .15) end
     end)
     row.MouseLeave:Connect(function()
+        tween(boxStroke, {Thickness = 2.5}, .12)
         if not config[key] then tween(row, {BackgroundColor3 = C.Card}, .15) end
     end)
     row.Activated:Connect(function() set(not config[key]) end)
@@ -1099,9 +1099,63 @@ local function setTabVisual(name, active)
     local b = tabButtons[name]
     if not b then return end
     tween(b, {
-        BackgroundTransparency = active and 0 or 1,
-        TextColor3 = active and C.Background or C.Dim
-    }, .18)
+        BackgroundTransparency = active and .12 or 1,
+        TextColor3 = active and C.Text or C.Dim
+    }, .16)
+end
+
+local indicator = make("Frame", {
+    Name = "ActiveIndicator",
+    Position = UDim2.fromOffset(10, 0),
+    Size = UDim2.fromOffset(4, 28),
+    BackgroundColor3 = C.White,
+    BorderSizePixel = 0,
+    ZIndex = 10,
+    Visible = false
+}, sidebar)
+corner(indicator, 2)
+
+local indicatorPlaced = false
+local indicatorToken = 0
+local layoutDirty = false
+
+local function markLayoutDirty()
+    layoutDirty = true
+    task.delay(.1, function()
+        layoutDirty = false
+    end)
+end
+
+local function placeIndicator(name, animate)
+    local b = tabButtons[name]
+    if not b or not b.Parent then return end
+    local y = b.AbsolutePosition.Y - sidebar.AbsolutePosition.Y + b.AbsoluteSize.Y / 2 - 14
+    indicator.Visible = true
+    if animate then
+        tween(indicator, {Position = UDim2.fromOffset(10, y)}, .28, Enum.EasingStyle.Quint)
+    else
+        indicator.Position = UDim2.fromOffset(10, y)
+    end
+    indicatorPlaced = true
+end
+
+local function moveIndicator(name)
+    indicatorToken = indicatorToken + 1
+    local token = indicatorToken
+    if layoutDirty or not indicatorPlaced then
+        task.spawn(function()
+            RunService.Heartbeat:Wait()
+            if token == indicatorToken then
+                placeIndicator(name, indicatorPlaced)
+            end
+        end)
+    else
+        placeIndicator(name, true)
+    end
+end
+
+local function showIndicator(visible)
+    tween(indicator, {BackgroundTransparency = visible and 0 or 1}, .18)
 end
 
 local function setCardActive(active)
@@ -1113,6 +1167,7 @@ local function closeDetail()
     if not detailOpen then return end
     detailOpen = false
     setCardActive(false)
+    showIndicator(true)
     if currentTab then setTabVisual(currentTab, true) end
     local t = tween(detail, {GroupTransparency = 1}, .18)
     task.delay(.2, function()
@@ -1125,6 +1180,7 @@ local function openDetail()
     if detailOpen then return end
     detailOpen = true
     for _, page in ipairs(pages) do setTabVisual(page.name, false) end
+    showIndicator(false)
     setCardActive(true)
     updateStats()
     drawChart()
@@ -1147,6 +1203,8 @@ local function selectTab(name)
         page.frame.Visible = page.name == name
         setTabVisual(page.name, page.name == name)
     end
+    showIndicator(true)
+    moveIndicator(name)
 end
 
 local emptyLabel = text(content, {
@@ -1232,7 +1290,7 @@ function Hub:AddTab(def)
     local b = button(tabList, {
         Name = name,
         Size = UDim2.new(1, 0, 0, 44),
-        BackgroundColor3 = C.White,
+        BackgroundColor3 = Color3.fromRGB(40, 44, 58),
         BackgroundTransparency = 1,
         Text = name,
         TextColor3 = C.Dim,
@@ -1244,11 +1302,16 @@ function Hub:AddTab(def)
     corner(b, 10)
     pad(b, 0, 8, 0, 16)
     tabButtons[name] = b
+    markLayoutDirty()
     b.MouseEnter:Connect(function()
-        if currentTab ~= name or detailOpen then tween(b, {TextColor3 = C.Text}, .15) end
+        if currentTab ~= name or detailOpen then
+            tween(b, {BackgroundTransparency = .72, TextColor3 = C.Text}, .15)
+        end
     end)
     b.MouseLeave:Connect(function()
-        if currentTab ~= name or detailOpen then tween(b, {TextColor3 = C.Dim}, .15) end
+        if currentTab ~= name or detailOpen then
+            tween(b, {BackgroundTransparency = 1, TextColor3 = C.Dim}, .15)
+        end
     end)
     b.Activated:Connect(function()
         userPicked = true
@@ -1312,6 +1375,7 @@ local function minimize()
         setCardActive(false)
         detail.Visible = false
         detail.GroupTransparency = 1
+        showIndicator(true)
         if currentTab then setTabVisual(currentTab, true) end
     end
     savedPosition = holder.Position
