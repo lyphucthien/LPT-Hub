@@ -191,18 +191,37 @@ local holder = make("Frame", {
     BackgroundTransparency = 1
 }, gui)
 
-local main = make("CanvasGroup", {
+local main = make("Frame", {
     Name = "MainWindow",
     Size = UDim2.new(1, 0, 1, 0),
     BackgroundColor3 = C.Background,
     BackgroundTransparency = .06,
-    BorderSizePixel = 0
+    BorderSizePixel = 0,
+    ClipsDescendants = true
 }, holder)
-local mainCorner = corner(main, 14)
-stroke(main, C.White, .86, 1)
+local NORMAL_RADIUS = 8
+local PILL_RADIUS = 12
 
-local function applyRadius(r)
+local mainCorner = corner(main, NORMAL_RADIUS)
+
+local rim = make("Frame", {
+    Name = "Rim",
+    Size = UDim2.new(1, 0, 1, 0),
+    BackgroundTransparency = 1,
+    ZIndex = 50
+}, holder)
+local rimCorner = corner(rim, NORMAL_RADIUS)
+stroke(rim, Color3.new(0, 0, 0), .05, 7)
+
+local topCorner = nil
+
+local function applyRadius(pill)
+    local r = pill and PILL_RADIUS or NORMAL_RADIUS
     tween(mainCorner, {CornerRadius = UDim.new(0, r)}, .28)
+    tween(rimCorner, {CornerRadius = UDim.new(0, r)}, .28)
+    if topCorner then
+        tween(topCorner, {CornerRadius = UDim.new(0, pill and r or 0)}, .28)
+    end
 end
 
 local topBar = make("Frame", {
@@ -211,6 +230,7 @@ local topBar = make("Frame", {
     BackgroundColor3 = C.Surface,
     BorderSizePixel = 0
 }, main)
+topCorner = corner(topBar, 0)
 
 local pillHit = button(topBar, {
     Name = "PillHit",
@@ -1323,7 +1343,7 @@ local savedPosition = nil
 local normalSize = UDim2.fromOffset(W, H)
 local normalPosition = UDim2.new(.5, 0, .5, 0)
 local miniSize = UDim2.fromOffset(300, 46)
-local miniPosition = UDim2.new(.5, 0, 0, 37)
+local miniPosition = UDim2.new(.5, 0, 0, 44)
 
 local function refreshTop()
     author.Visible = not minimized
@@ -1352,7 +1372,7 @@ local function minimize()
     sidebar.Visible = false
     content.Visible = false
     refreshTop()
-    applyRadius(23)
+    applyRadius(true)
     tween(holder, {Size = miniSize, Position = miniPosition}, .28, Enum.EasingStyle.Quint)
 end
 
@@ -1363,7 +1383,7 @@ local function restore()
     sidebar.Visible = true
     content.Visible = true
     refreshTop()
-    applyRadius(14)
+    applyRadius(false)
     tween(holder, {Size = normalSize, Position = savedPosition or normalPosition}, .28, Enum.EasingStyle.Quint)
 end
 
