@@ -191,50 +191,18 @@ local holder = make("Frame", {
     BackgroundTransparency = 1
 }, gui)
 
-local glowFar = make("Frame", {
-    Name = "GlowFar",
-    Position = UDim2.fromOffset(-8, -8),
-    Size = UDim2.new(1, 16, 1, 16),
-    BackgroundTransparency = 1
-}, holder)
-local glowFarCorner = corner(glowFar, 30)
-stroke(glowFar, C.White, .965, 12)
-
-local glowNear = make("Frame", {
-    Name = "GlowNear",
+local main = make("CanvasGroup", {
+    Name = "MainWindow",
     Size = UDim2.new(1, 0, 1, 0),
-    BackgroundTransparency = 1
-}, holder)
-local glowNearCorner = corner(glowNear, 22)
-stroke(glowNear, C.White, .93, 8)
-
-local shell = make("Frame", {
-    Name = "Shell",
-    Size = UDim2.new(1, 0, 1, 0),
-    BackgroundColor3 = Color3.new(0, 0, 0),
-    BackgroundTransparency = .4,
+    BackgroundColor3 = C.Background,
+    BackgroundTransparency = .06,
     BorderSizePixel = 0
 }, holder)
-local shellCorner = corner(shell, 22)
-stroke(shell, C.White, .82, 1)
-
-local main = make("Frame", {
-    Name = "MainWindow",
-    Position = UDim2.fromOffset(8, 8),
-    Size = UDim2.new(1, -16, 1, -16),
-    BackgroundColor3 = C.Background,
-    BackgroundTransparency = .08,
-    BorderSizePixel = 0,
-    ClipsDescendants = true
-}, shell)
 local mainCorner = corner(main, 14)
-stroke(main, C.White, .9, 1)
+stroke(main, C.White, .86, 1)
 
 local function applyRadius(r)
     tween(mainCorner, {CornerRadius = UDim.new(0, r)}, .28)
-    tween(shellCorner, {CornerRadius = UDim.new(0, r + 8)}, .28)
-    tween(glowNearCorner, {CornerRadius = UDim.new(0, r + 8)}, .28)
-    tween(glowFarCorner, {CornerRadius = UDim.new(0, r + 16)}, .28)
 end
 
 local topBar = make("Frame", {
@@ -1354,8 +1322,8 @@ local hoverMini = false
 local savedPosition = nil
 local normalSize = UDim2.fromOffset(W, H)
 local normalPosition = UDim2.new(.5, 0, .5, 0)
-local miniSize = UDim2.fromOffset(316, 62)
-local miniPosition = UDim2.new(.5, 0, 0, 45)
+local miniSize = UDim2.fromOffset(300, 46)
+local miniPosition = UDim2.new(.5, 0, 0, 37)
 
 local function refreshTop()
     author.Visible = not minimized
