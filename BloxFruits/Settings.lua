@@ -329,7 +329,7 @@ local SettingsModule=(function()
 		optimizeLighting()
 	end
 
-	local AUTO_LOAD_URL="https://raw.githubusercontent.com/lyphucthien/LPT-Hub/refs/heads/main/Key.lua"
+	local AUTO_LOAD_URL="https://raw.githubusercontent.com/lyphucthien/LPT-Hub/main/LPT_Hub.luau"
 
 	local ClientStarted=false
 
