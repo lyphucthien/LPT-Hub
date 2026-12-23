@@ -226,7 +226,6 @@ return function(P,Ctx)
 	local ripIndra=P:Paragraph({Name="Rip Indra",Content=""})
 	local doughKing=P:Paragraph({Name="Dough King",Content=""})
 	local elite=P:Paragraph({Name="Elite Hunter",Content=""})
-	local bones=P:Paragraph({Name="Bones",Content=""})
 
 	local moonPhases={
 		["http://www.roblox.com/asset/?id=9709135895"]="0/8",
@@ -271,10 +270,6 @@ return function(P,Ctx)
 				cake:Set("Có thể gọi ✅")
 			end
 		end
-	end)
-
-	loop(3,function()
-		bones:Set(tostring(comm("Bones","Check")))
 	end)
 
 	P:Section("Công cụ máy chủ")
