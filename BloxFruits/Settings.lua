@@ -173,7 +173,6 @@ local SettingsModule=(function()
 			overlay.BackgroundColor3=Color3.new(1,1,1)
 			overlay.BackgroundTransparency=0
 			overlay.Visible=true
-			createLanguageButton()
 		elseif Settings.BlackScreen then
 			overlay.BackgroundColor3=Color3.new(0,0,0)
 			overlay.BackgroundTransparency=0
@@ -984,22 +983,19 @@ return function(P,Ctx)
 
 	P:Section("Màn hình và hiệu năng")
 
+	P:Dropdown({Name="Ngôn ngữ",Key="Language",Options={"Tiếng Việt","English"},Default="Tiếng Việt",Callback=function(value)
+		if Settings then
+			Settings:SetLanguage(value=="English" and "en" or "vi")
+		end
+	end})
+
 	toggle("Màn hình trắng","WhiteScreen")
 	toggle("Màn hình đen","BlackScreen")
 	toggle("Xóa thông báo game","RemoveNotifications")
+	toggle("Tự tải script khi vào máy chủ mới","AutoLoadScript")
 	toggle("Tăng FPS","BoostFPS")
 
-	P:Section("Tự chạy script")
-
-	toggle("Tự tải script khi vào máy chủ mới","AutoLoadScript")
-
 	P:Section("Khác")
-
-	P:Button({Name="Đổi ngôn ngữ",Callback=function()
-		if Settings then
-			Settings:ToggleLanguage()
-		end
-	end})
 
 	P:Button({Name="Xóa sương mù bầu trời",Callback=function()
 		for _,name in ipairs({"LightingLayers","SeaTerrorCC","FantasySky"}) do
