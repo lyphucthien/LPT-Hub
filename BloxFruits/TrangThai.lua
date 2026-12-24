@@ -217,15 +217,80 @@ return function(P,Ctx)
 
 	P:Section("Sự kiện trên máy chủ")
 
-	local mirage=P:Paragraph({Name="Mirage Island",Content=""})
-	local kitsune=P:Paragraph({Name="Kitsune Island",Content=""})
-	local prehistoric=P:Paragraph({Name="Prehistoric Island",Content=""})
-	local frozen=P:Paragraph({Name="Frozen Dimension",Content=""})
-	local moon=P:Paragraph({Name="Trăng",Content=""})
-	local cake=P:Paragraph({Name="Cake Prince",Content=""})
-	local ripIndra=P:Paragraph({Name="Rip Indra",Content=""})
-	local doughKing=P:Paragraph({Name="Dough King",Content=""})
-	local elite=P:Paragraph({Name="Elite Hunter",Content=""})
+	local page=P.page
+	page.order=page.order+1
+
+	local grid=Instance.new("Frame")
+	grid.Size=UDim2.new(1,0,0,0)
+	grid.AutomaticSize=Enum.AutomaticSize.Y
+	grid.BackgroundTransparency=1
+	grid.LayoutOrder=page.order
+	grid.Parent=page.frame
+
+	local gridLayout=Instance.new("UIListLayout")
+	gridLayout.Padding=UDim.new(0,10)
+	gridLayout.SortOrder=Enum.SortOrder.LayoutOrder
+	gridLayout.Parent=grid
+
+	local function line(order)
+		local frame=Instance.new("Frame")
+		frame.Size=UDim2.new(1,0,0,44)
+		frame.BackgroundTransparency=1
+		frame.LayoutOrder=order
+		frame.Parent=grid
+		return frame
+	end
+
+	local function cell(parent,name,column)
+		local box=Instance.new("Frame")
+		box.Size=column and UDim2.new(.5,-5,1,0) or UDim2.fromScale(1,1)
+		box.Position=column==2 and UDim2.new(.5,5,0,0) or UDim2.fromScale(0,0)
+		box.BackgroundColor3=Color3.fromRGB(20,22,27)
+		box.BorderSizePixel=0
+		box.Parent=parent
+
+		local corner=Instance.new("UICorner")
+		corner.CornerRadius=UDim.new(0,12)
+		corner.Parent=box
+
+		local stroke=Instance.new("UIStroke")
+		stroke.Color=Color3.fromRGB(35,38,46)
+		stroke.Parent=box
+
+		local label=Instance.new("TextLabel")
+		label.Position=UDim2.fromOffset(12,0)
+		label.Size=UDim2.new(1,-24,1,0)
+		label.BackgroundTransparency=1
+		label.Font=Enum.Font.GothamBold
+		label.TextSize=13
+		label.TextColor3=Color3.fromRGB(244,245,247)
+		label.TextXAlignment=Enum.TextXAlignment.Left
+		label.TextTruncate=Enum.TextTruncate.AtEnd
+		label.Text=name..": ..."
+		label.Parent=box
+
+		return {Set=function(_,value)
+			label.Text=name..": "..tostring(value)
+		end}
+	end
+
+	local moon=cell(line(1),"Trăng")
+
+	local islands1=line(2)
+	local mirage=cell(islands1,"Đảo Kì Bí",1)
+	local kitsune=cell(islands1,"Đảo Kitsune",2)
+
+	local islands2=line(3)
+	local prehistoric=cell(islands2,"Đảo Tiền Sử",1)
+	local frozen=cell(islands2,"Vùng Băng Giá",2)
+
+	local bosses1=line(4)
+	local ripIndra=cell(bosses1,"Rip Indra",1)
+	local doughKing=cell(bosses1,"Dough King",2)
+
+	local bosses2=line(5)
+	local cake=cell(bosses2,"Cake Prince",1)
+	local elite=cell(bosses2,"Elite Hunter",2)
 
 	local moonPhases={
 		["http://www.roblox.com/asset/?id=9709135895"]="0/8",
