@@ -414,19 +414,47 @@ local FarmingModule=(function()
 	local function getQuestFrame()
 	    local pg = player:FindFirstChildOfClass("PlayerGui")
 	    local main = pg and pg:FindFirstChild("Main")
-	    local questFrame = main and main:FindFirstChild("Quest", true)
+	    if not main then
+	        return nil
+	    end
+
+	    local direct = main:FindFirstChild("Quest")
+	    if direct and direct:IsA("GuiObject") then
+	        local ok, visible = pcall(function() return direct.Visible end)
+	        if ok and visible then
+	            return direct
+	        end
+	    end
+
+	    for _, object in ipairs(main:GetDescendants()) do
+	        if object.Name == "Quest" and object:IsA("GuiObject") then
+	            local ok, visible = pcall(function() return object.Visible end)
+	            if ok and visible then
+	                return object
+	            end
+	        end
+	    end
+	    return nil
+	end
+
+	local function getQuestTexts()
+	    local questFrame = getQuestFrame()
 	    if not questFrame then
-	        return nil
+	        return {}
 	    end
 
-	    local visibleOK, visible = pcall(function()
-	        return questFrame.Visible
-	    end)
-	    if visibleOK and not visible then
-	        return nil
+	    local texts = {}
+	    for _, object in ipairs(questFrame:GetDescendants()) do
+	        if object:IsA("TextLabel") or object:IsA("TextButton") then
+	            local value = tostring(object.Text or "")
+	            value = string.gsub(value, "^%s+", "")
+	            value = string.gsub(value, "%s+$", "")
+	            if value ~= "" then
+	                table.insert(texts, value)
+	            end
 	    end
-
-	    return questFrame
+	    end
+	    return texts
 	end
 
 	local function getQuestTitle()
@@ -439,15 +467,18 @@ local FarmingModule=(function()
 	    if questTitle then
 	        local titleLabel = questTitle:FindFirstChild("Title", true)
 	        if titleLabel and (titleLabel:IsA("TextLabel") or titleLabel:IsA("TextButton")) then
-	            return titleLabel.Text
-	        end
-	        local anyLabel = questTitle:FindFirstChildWhichIsA("TextLabel", true)
-	        if anyLabel then
-	            return anyLabel.Text
+	            local value = tostring(titleLabel.Text or "")
+	            if value ~= "" then return value end
 	        end
 	    end
 
-	    return nil
+	    local texts = getQuestTexts()
+	    for _, value in ipairs(texts) do
+	        if not string.find(value, "%d+/%d+") then
+	            return value
+	        end
+	    end
+	    return texts[1]
 	end
 
 	local function getQuestProgress(route)
@@ -494,14 +525,19 @@ local FarmingModule=(function()
 	end
 
 	local function questMatches(route)
-	    local titleText = getQuestTitle()
-	    if not titleText or titleText == "" or isQuestComplete(route) then
+	    local texts = getQuestTexts()
+	    if #texts == 0 or isQuestComplete(route) then
 	        return false
 	    end
 
-	    local a = string.lower(titleText)
-	    local b = string.lower(route.MobName)
-	    return string.find(a, b, 1, true) ~= nil
+	    local wanted = string.lower(route.MobName)
+	    for _, value in ipairs(texts) do
+	        local candidate = string.lower(value)
+	        if string.find(candidate, wanted, 1, true) then
+	            return true
+	        end
+	    end
+	    return false
 	end
 
 	local function acceptQuest(route, token)
@@ -516,11 +552,11 @@ local FarmingModule=(function()
 	        return false
 	    end
 
-	    if getQuestTitle() then
+	    if getQuestFrame() then
 	        pcall(function()
 	            commF:InvokeServer("AbandonQuest")
 	        end)
-	        task.wait(0.2)
+	        task.wait(0.35)
 	    end
 
 	    if isCancelled(token) then
@@ -537,23 +573,23 @@ local FarmingModule=(function()
 	        return false
 	    end
 
-	    local deadline = os.clock() + 6
+	    local deadline = os.clock() + 9
 	    repeat
 	        if isCancelled(token) then
 	            return false
 	        end
 	        if questMatches(route) then
-	            setStatus("Đã nhận quest: " .. route.MobName .. ".")
+	            setStatus("Đã xác nhận nhiệm vụ: " .. route.MobName .. ".")
 	            return true
 	        end
-	        task.wait(0.15)
+	        task.wait(0.2)
 	    until os.clock() >= deadline
 
-	    local titleText = getQuestTitle()
-	    if titleText and titleText ~= "" then
-	        setStatus("Quest đang hiện nhưng không khớp mục tiêu: " .. titleText)
+	    local texts = getQuestTexts()
+	    if #texts > 0 then
+	        setStatus("Quest đang hiện nhưng chưa khớp mục tiêu. Nội dung: " .. table.concat(texts, " | "))
 	    else
-	        setStatus("Chưa xác nhận được quest trên giao diện. Kiểm tra tên quest/điều kiện mở khóa.")
+	        setStatus("Lệnh nhận quest đã gửi nhưng không thấy bảng nhiệm vụ. Hãy đứng gần Quest Giver và kiểm tra điều kiện nhận.")
 	    end
 	    return false
 	end
@@ -642,8 +678,6 @@ local FarmingModule=(function()
 	end
 
 	local function attackOnce()
-	    -- Activate the equipped weapon first. VirtualUser is only a fallback:
-	    -- a successful VirtualUser call does not guarantee that a weapon was activated.
 	    local tool = equipAttackTool()
 	    local activated = false
 
