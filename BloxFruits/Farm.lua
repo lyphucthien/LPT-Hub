@@ -256,7 +256,7 @@ local FarmingModule=(function()
 	    return not isCancelled(token)
 	        and player.Character == character
 	        and root.Parent ~= nil
-	        and (root.Position - destination).Magnitude <= math.max(tolerance * 2, 16)
+	        and (root.Position - destination).Magnitude <= tolerance
 	end
 
 	local function getCommF()
@@ -642,22 +642,36 @@ local FarmingModule=(function()
 	end
 
 	local function attackOnce()
-	    local camera = workspace.CurrentCamera
-	    local screenPosition = camera and (camera.ViewportSize / 2) or Vector2.new(0, 0)
+	    -- Activate the equipped weapon first. VirtualUser is only a fallback:
+	    -- a successful VirtualUser call does not guarantee that a weapon was activated.
+	    local tool = equipAttackTool()
+	    local activated = false
 
-	    local ok = pcall(function()
-	        VirtualUser:CaptureController()
-	        VirtualUser:ClickButton1(screenPosition, camera and camera.CFrame or CFrame.new())
-	    end)
+	    if tool and tool.Parent then
+	        local ok = pcall(function()
+	            tool:Activate()
+	        end)
+	        activated = ok
+	    end
 
-	    if not ok then
-	        local tool = equipAttackTool()
-	        if tool then
-	            pcall(function()
-	                tool:Activate()
-	            end)
+	    if not activated then
+	        local camera = workspace.CurrentCamera
+	        if not camera then
+	            return false
+	        end
+
+	        local screenPosition = camera.ViewportSize / 2
+	        local ok = pcall(function()
+	            VirtualUser:CaptureController()
+	            VirtualUser:ClickButton1(screenPosition, camera.CFrame)
+	        end)
+
+	        if not ok then
+	            return false
 	        end
 	    end
+
+	    return true
 	end
 
 	local function getAttackPosition(mobRoot)
@@ -730,9 +744,13 @@ local FarmingModule=(function()
 	                playerRoot.CFrame = CFrame.lookAt(playerRoot.Position, mobRoot.Position)
 	            end
 
-	            if os.clock() - lastClick >= 0.18 then
-	                attackOnce()
+	            if os.clock() - lastClick >= 0.22 then
+	                local attacked = attackOnce()
 	                lastClick = os.clock()
+
+	                if not attacked then
+	                    setStatus("Không kích hoạt được vũ khí; hãy trang bị kiếm hoặc fighting style.")
+	                end
 	            end
 
 	            task.wait(0.08)
@@ -795,8 +813,34 @@ local FarmingModule=(function()
 	    return "stopped"
 	end
 
+	local function waitForLivingCharacter(token, timeout)
+	    local deadline = os.clock() + (timeout or 20)
+
+	    while not isCancelled(token) and os.clock() < deadline do
+	        local character = player.Character
+	        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	        local root = character and character:FindFirstChild("HumanoidRootPart")
+
+	        if humanoid and root and humanoid.Health > 0 then
+	            return true
+	        end
+
+	        task.wait(0.25)
+	    end
+
+	    return false
+	end
+
 	local function runAutoFarm(token)
 	    while not isCancelled(token) do
+	        while not isCancelled(token) and not waitForLivingCharacter(token, 25) do
+	            setStatus("Nhân vật chưa hồi sinh hoặc chưa sẵn sàng; đang chờ.")
+	            task.wait(1)
+	        end
+
+	        if isCancelled(token) then
+	            return
+	        end
 	        local level = getLevel()
 	        if not level then
 	            setStatus("Không tìm thấy Data.Level của người chơi.")
