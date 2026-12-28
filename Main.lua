@@ -2168,12 +2168,13 @@ local function createLoader()
     if from then
         auth.From = nil
         local sine, inOut = Enum.EasingStyle.Sine, Enum.EasingDirection.InOut
-        local back = Enum.EasingStyle.Back
+        local quint = Enum.EasingStyle.Quint
         local cardCorner = card:FindFirstChildOfClass("UICorner")
         local x = from.X.Offset + 178.5
         card.Size = UDim2.fromOffset(357, 310)
         card.Position = UDim2.new(from.X.Scale, x, from.Y.Scale, from.Y.Offset)
         cardCorner.CornerRadius = UDim.new(0, 7)
+
         local cover = make("Frame", {
             Size = UDim2.fromScale(1, 1),
             BackgroundColor3 = C.Background,
@@ -2189,27 +2190,58 @@ local function createLoader()
             ImageTransparency = 1,
             ScaleType = Enum.ScaleType.Fit
         }, cover)
+        local halo = make("Frame", {
+            AnchorPoint = Vector2.new(.5, .5),
+            Position = UDim2.fromScale(.5, .5),
+            Size = UDim2.fromOffset(56, 56),
+            BackgroundTransparency = 1
+        }, cover)
+        corner(halo, 28)
+        local haloStroke = stroke(halo, C.White, 1, 2)
+        local haloFade = make("UIGradient", {Transparency = NumberSequence.new(0, 1)}, haloStroke)
+        TweenService:Create(haloFade, TweenInfo.new(.8, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1), {Rotation = 360}):Play()
 
-        task.wait(.12)
-        tween(card, {Size = UDim2.fromOffset(64, 64), Position = UDim2.new(from.X.Scale, x, from.Y.Scale, from.Y.Offset + 123)}, .26, sine, inOut)
-        tween(cardCorner, {CornerRadius = UDim.new(0, 32)}, .26, sine, inOut)
-        task.wait(.26)
+        local items = {}
+        for _, child in ipairs(card:GetChildren()) do
+            if child:IsA("GuiObject") and child ~= cover and child.Visible then
+                local fades = {}
+                local list = child:GetDescendants()
+                table.insert(list, child)
+                for _, o in ipairs(list) do
+                    local props = {}
+                    if o:IsA("GuiObject") then props.BackgroundTransparency = o.BackgroundTransparency end
+                    if o:IsA("TextLabel") or o:IsA("TextButton") then props.TextTransparency = o.TextTransparency end
+                    if o:IsA("ImageLabel") then props.ImageTransparency = o.ImageTransparency end
+                    if o:IsA("UIStroke") then props.Transparency = o.Transparency end
+                    if next(props) then
+                        for name in pairs(props) do o[name] = 1 end
+                        table.insert(fades, {o, props})
+                    end
+                end
+                table.insert(items, {child, child.Position, fades})
+                child.Position = child.Position + UDim2.fromOffset(0, 8)
+            end
+        end
 
-        tween(mark, {Size = UDim2.fromOffset(44, 44), ImageTransparency = 0}, .28, back)
-        task.wait(.28)
+        task.wait(.1)
+        tween(card, {Size = UDim2.fromOffset(64, 64), Position = UDim2.new(from.X.Scale, x, from.Y.Scale, from.Y.Offset + 123)}, .28, sine, inOut)
+        tween(cardCorner, {CornerRadius = UDim.new(0, 32)}, .28, sine, inOut)
+        task.wait(.17)
 
-        tween(card, {Position = UDim2.new(.5, 0, 0, 10)}, .28, sine, inOut)
-        task.wait(.28)
+        tween(mark, {Size = UDim2.fromOffset(40, 40), ImageTransparency = 0}, .26, Enum.EasingStyle.Back)
+        tween(haloStroke, {Transparency = 0}, .15)
+        task.wait(.13)
+
+        tween(card, {Position = UDim2.new(.5, 0, 0, 10)}, .32, sine, inOut)
+        task.wait(.24)
 
         tween(mark, {ImageTransparency = 1}, .12)
-        tween(card, {Size = UDim2.fromOffset(320, 160)}, .28, back)
-        tween(cardCorner, {CornerRadius = UDim.new(0, 16)}, .28)
-        task.wait(.28)
+        tween(haloStroke, {Transparency = 1}, .12)
+        tween(card, {Size = UDim2.fromOffset(320, 160), Position = UDim2.new(.5, 0, 0, 10)}, .36, quint)
+        tween(cardCorner, {CornerRadius = UDim.new(0, 16)}, .36, quint)
+        task.wait(.17)
 
-        tween(cover, {BackgroundTransparency = 1}, .2)
-        task.wait(.2)
         cover:Destroy()
-    end
 
     return loader
 end
