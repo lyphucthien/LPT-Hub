@@ -2242,6 +2242,16 @@ local function createLoader()
         task.wait(.17)
 
         cover:Destroy()
+        for i, item in ipairs(items) do
+            task.delay((i - 1) * .045, function()
+                tween(item[1], {Position = item[2]}, .26, quint)
+                for _, f in ipairs(item[3]) do
+                    tween(f[1], f[2], .26)
+                end
+            end)
+        end
+        task.wait(#items * .045 + .26)
+    end
 
     return loader
 end
