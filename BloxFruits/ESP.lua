@@ -42,24 +42,10 @@ local ESPModule=(function()
 		["Prehistoric Island"] = Color3.fromRGB(120,220,120),
 		["Frozen Dimension"] = Color3.fromRGB(190,150,255)
 	}
-	local ISLAND_PALETTE = {
-		Color3.fromRGB(255,95,95), Color3.fromRGB(80,190,255),
-		Color3.fromRGB(255,190,70), Color3.fromRGB(100,230,150),
-		Color3.fromRGB(210,120,255), Color3.fromRGB(255,120,190),
-		Color3.fromRGB(80,225,220), Color3.fromRGB(220,220,90),
-		Color3.fromRGB(150,170,255), Color3.fromRGB(255,145,85),
-		Color3.fromRGB(120,220,190), Color3.fromRGB(235,130,130)
-	}
+
 	local function getIslandColor(islandName)
-		local fixed = ISLAND_COLORS[islandName]
-		if fixed then
-			return fixed
-		end
-		local hash = 0
-		for index = 1, #islandName do
-			hash = (hash * 31 + string.byte(islandName, index)) % 2147483647
-		end
-		return ISLAND_PALETTE[(hash % #ISLAND_PALETTE) + 1]
+		return ISLAND_COLORS[islandName]
+			or Color3.fromRGB(255,255,255)
 	end
 
 	local islandConnections = {}
@@ -670,22 +656,11 @@ local ESPModule=(function()
 	end
 
 	local function isBerryObject(object)
-		if not object then
+		if not object or not (object:IsA("Model") or object:IsA("BasePart")) then
 			return false
 		end
 
-		-- Berry objects may be Models, BaseParts, or Tools depending on
-		-- how the game represents the spawned item.
-		if not (object:IsA("Model") or object:IsA("BasePart") or object:IsA("Tool")) then
-			return false
-		end
-
-		if string.find(string.lower(object.Name), "berry", 1, true) == nil then
-			return false
-		end
-
-		-- Only create ESP when the object has a part that can be displayed.
-		return getESPModelPart(object) ~= nil
+		return string.find(string.lower(object.Name), "berry", 1, true) ~= nil
 	end
 
 	local function scanAllBerries()
@@ -1211,6 +1186,8 @@ return function(P,Ctx)
 			Extra:Set(name,value)
 		end
 	end
+
+	P:Section("ESP cơ bản")
 
 	P:Toggle({Name="ESP đảo",Key="Island",Default=false,Callback=function(value)
 		setESP("Island",value)
