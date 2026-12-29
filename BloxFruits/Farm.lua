@@ -917,6 +917,28 @@ local FarmingModule=(function()
 	            return
 	        end
 
+	        -- Move to the correct Quest Giver before requesting a new quest.
+	        -- If the matching quest is already active, skip this trip.
+	        if not questMatches(route) then
+	            local questDestination = route.QuestPos + Vector3.new(0, 3, 0)
+	            local arrived = moveTo(
+	                questDestination,
+	                "Quest Giver cho " .. route.MobName,
+	                token,
+	                10
+	            )
+
+	            if isCancelled(token) then
+	                return
+	            end
+
+	            if not arrived then
+	                setStatus("Chưa đến được Quest Giver. Sẽ thử lại sau 2 giây...")
+	                task.wait(2)
+	                continue
+	            end
+	        end
+
 	        if not acceptQuest(route, token) then
 	            if isCancelled(token) then
 	                return
