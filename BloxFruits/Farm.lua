@@ -618,7 +618,9 @@ local FarmingModule=(function()
 	    local bestMob = nil
 	    local bestScore = math.huge
 
-	    for _, object in ipairs(scanRoot:GetDescendants()) do
+	    -- Enemies are normally direct children; avoid scanning the whole workspace.
+	    local candidates = enemiesFolder and enemiesFolder:GetChildren() or scanRoot:GetChildren()
+	    for _, object in ipairs(candidates) do
 	        if object:IsA("Model") and isAliveMob(object) then
 	            local name = string.lower(object.Name)
 	            if string.find(name, wanted, 1, true) then
@@ -778,13 +780,17 @@ local FarmingModule=(function()
 	                playerRoot.CFrame = CFrame.lookAt(playerRoot.Position, mobRoot.Position)
 	            end
 
-	            if os.clock() - lastClick >= 0.22 then
-	                local attacked = attackOnce()
-	                lastClick = os.clock()
-
-	                if not attacked then
-	                    setStatus("Không kích hoạt được vũ khí; hãy trang bị kiếm hoặc fighting style.")
+	            local attackDistance = (playerRoot.Position - mobRoot.Position).Magnitude
+	            if attackDistance <= 9 then
+	                if os.clock() - lastClick >= 0.28 then
+	                    local attacked = attackOnce()
+	                    lastClick = os.clock()
+	                    if not attacked then
+	                        setStatus("Không kích hoạt được vũ khí; hãy trang bị kiếm hoặc fighting style.")
+	                    end
 	                end
+	            else
+	                setStatus("Đang áp sát mục tiêu để đánh trong tầm hợp lệ...")
 	            end
 
 	            task.wait(0.08)
@@ -967,7 +973,7 @@ local FarmingModule=(function()
 	function FarmingModule:Stop()
 	    running = false
 	    runToken += 1
-	    setStatus("Đã dừng.")
+	    setStatus("Đã dừng farm.")
 	end
 
 	function FarmingModule:Destroy()
