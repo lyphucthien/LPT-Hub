@@ -24,6 +24,7 @@ local ESPModule=(function()
 	local ESP = {
 		Player = false,
 		Island = false,
+		Berry = false,
 		Fruit = false
 	}
 
@@ -31,9 +32,35 @@ local ESPModule=(function()
 
 	local ESP_COLORS = {
 		Player = Color3.fromRGB(56,189,248),
-		Island = Color3.fromRGB(168,105,245),
+		Berry = Color3.fromRGB(255,105,180),
 		Fruit = Color3.fromRGB(74,222,128)
 	}
+
+	local ISLAND_COLORS = {
+		["Mirage Island"] = Color3.fromRGB(90,200,255),
+		["Kitsune Island"] = Color3.fromRGB(255,140,60),
+		["Prehistoric Island"] = Color3.fromRGB(120,220,120),
+		["Frozen Dimension"] = Color3.fromRGB(190,150,255)
+	}
+	local ISLAND_PALETTE = {
+		Color3.fromRGB(255,95,95), Color3.fromRGB(80,190,255),
+		Color3.fromRGB(255,190,70), Color3.fromRGB(100,230,150),
+		Color3.fromRGB(210,120,255), Color3.fromRGB(255,120,190),
+		Color3.fromRGB(80,225,220), Color3.fromRGB(220,220,90),
+		Color3.fromRGB(150,170,255), Color3.fromRGB(255,145,85),
+		Color3.fromRGB(120,220,190), Color3.fromRGB(235,130,130)
+	}
+	local function getIslandColor(islandName)
+		local fixed = ISLAND_COLORS[islandName]
+		if fixed then
+			return fixed
+		end
+		local hash = 0
+		for index = 1, #islandName do
+			hash = (hash * 31 + string.byte(islandName, index)) % 2147483647
+		end
+		return ISLAND_PALETTE[(hash % #ISLAND_PALETTE) + 1]
+	end
 
 	local islandConnections = {}
 	local fruitWatchers = {}
@@ -209,7 +236,9 @@ local ESPModule=(function()
 			return false
 		end
 
-		local color = ESP_COLORS[typeName]
+		local color = typeName == "Island"
+			and getIslandColor(displayName or object.Name)
+			or ESP_COLORS[typeName]
 
 		local highlight = nil
 
@@ -239,10 +268,7 @@ local ESPModule=(function()
 
 		label.Text = displayName or object.Name
 
-		label.TextColor3 =
-			typeName == "Island"
-			and Color3.fromRGB(255,255,255)
-			or color
+		label.TextColor3 = color
 
 		label.TextStrokeColor3 = Color3.new(0,0,0)
 		label.TextStrokeTransparency = 0.1
@@ -460,21 +486,21 @@ local ESPModule=(function()
 		end
 
 		local map = workspace:FindFirstChild("Map")
-
-		if not map then
-			return
+		if map then
+			for _, island in ipairs(map:GetChildren()) do
+				if island:IsA("Model") or island:IsA("BasePart") then
+					createESP(island, "Island", island.Name)
+				end
+			end
 		end
 
-		for _, island in ipairs(map:GetChildren()) do
-
-			if island:IsA("Model") then
-
-				createESP(
-					island,
-					"Island",
-					island.Name
-				)
-
+		local origin = workspace:FindFirstChild("_WorldOrigin")
+		local locations = origin and origin:FindFirstChild("Locations")
+		if locations then
+			for _, island in ipairs(locations:GetChildren()) do
+				if island:IsA("BasePart") or island:IsA("Model") then
+					createESP(island, "Island", island.Name)
+				end
 			end
 		end
 	end
@@ -499,19 +525,10 @@ local ESPModule=(function()
 					return
 				end
 
-				if object:IsA("Model") then
-
+				if object:IsA("Model") or object:IsA("BasePart") then
 					task.wait(0.1)
-
-					if object.Parent
-						and ESP.Island then
-
-						createESP(
-							object,
-							"Island",
-							object.Name
-						)
-
+					if object.Parent and ESP.Island then
+						createESP(object, "Island", object.Name)
 					end
 				end
 			end)
@@ -649,6 +666,39 @@ local ESPModule=(function()
 				watchFruit(object)
 
 			end
+		end
+	end
+
+	local function isBerryObject(object)
+		if not object or not (object:IsA("Model") or object:IsA("BasePart")) then
+			return false
+		end
+
+		return string.find(string.lower(object.Name), "berry", 1, true) ~= nil
+	end
+
+	local function scanAllBerries()
+		if not ESP.Berry then
+			clearESPType("Berry")
+			return
+		end
+
+		local seen = {}
+		for _, object in ipairs(workspace:GetDescendants()) do
+			if isBerryObject(object) then
+				seen[object] = true
+				createESP(object, "Berry", object.Name)
+			end
+		end
+
+		local stale = {}
+		for object, data in pairs(ESPObjects) do
+			if data.Type == "Berry" and not seen[object] then
+				table.insert(stale, object)
+			end
+		end
+		for _, object in ipairs(stale) do
+			removeESP(object)
 		end
 	end
 
@@ -828,6 +878,10 @@ local ESPModule=(function()
 
 			task.wait(0.5)
 
+			if ESP.Berry then
+				scanAllBerries()
+			end
+
 			if ESP.Fruit then
 				scanAllFruits()
 			end
@@ -836,9 +890,7 @@ local ESPModule=(function()
 
 				setupIslandESPWatcher()
 
-				if workspace:FindFirstChild("Map") then
-					scanIslandESP()
-				end
+				scanIslandESP()
 			end
 		end
 	end)
@@ -854,6 +906,14 @@ local ESPModule=(function()
 		if typeName == "Player" then
 
 			refreshPlayerESP()
+
+		elseif typeName == "Berry" then
+
+			clearESPType("Berry")
+
+			if ESP.Berry then
+				scanAllBerries()
+			end
 
 		elseif typeName == "Fruit" then
 
@@ -883,6 +943,7 @@ local ESPModule=(function()
 
 		clearESPType("Player")
 		clearESPType("Island")
+		clearESPType("Berry")
 		clearESPType("Fruit")
 
 	end
@@ -952,20 +1013,11 @@ local ESPExtra=(function()
 
 	local enabled={
 		Chest=false,
-		Flower=false,
-		EventIsland=false
 	}
 
 	local created={}
 	local loopConnection=nil
 	local lastScan=0
-
-	local ISLAND_NAMES={
-		["Mirage Island"]=Color3.fromRGB(90,200,255),
-		["Kitsune Island"]=Color3.fromRGB(255,140,60),
-		["Prehistoric Island"]=Color3.fromRGB(120,220,120),
-		["Frozen Dimension"]=Color3.fromRGB(160,220,255)
-	}
 
 	local function clearType(typeName)
 		local list=created[typeName]
@@ -1001,7 +1053,7 @@ local ESPExtra=(function()
 		local gui=Instance.new("BillboardGui")
 		gui.Name="LPT_ESP_"..typeName
 		gui.AlwaysOnTop=true
-		gui.Size=UDim2.fromOffset(160,26)
+		gui.Size=UDim2.fromOffset(240,44)
 		gui.StudsOffset=Vector3.new(0,3,0)
 		gui.Adornee=adornee
 		gui.Parent=adornee
@@ -1010,9 +1062,12 @@ local ESPExtra=(function()
 		label.Size=UDim2.fromScale(1,1)
 		label.BackgroundTransparency=1
 		label.Font=Enum.Font.GothamBold
-		label.TextSize=13
+		label.TextSize=15
 		label.TextColor3=color
-		label.TextStrokeTransparency=.4
+		label.TextStrokeColor3=Color3.new(0,0,0)
+		label.TextStrokeTransparency=0.1
+		label.TextXAlignment=Enum.TextXAlignment.Center
+		label.TextYAlignment=Enum.TextYAlignment.Center
 		label.Text=text
 		label.Parent=gui
 
@@ -1065,61 +1120,8 @@ local ESPExtra=(function()
 		end
 	end
 
-	local function scanFlowers()
-		local seen={}
-
-		for _,child in ipairs(workspace:GetChildren()) do
-			if child.Name=="Flower1" or child.Name=="Flower2" then
-				local part=basePartOf(child)
-
-				if part then
-					seen[part]=true
-					local color=child.Name=="Flower1" and Color3.fromRGB(80,160,255) or Color3.fromRGB(255,80,80)
-					attach("Flower",part,distanceText(child.Name,part),color)
-				end
-			end
-		end
-
-		for part,gui in pairs(created.Flower or {}) do
-			if not seen[part] then
-				pcall(function()
-					gui:Destroy()
-				end)
-
-				created.Flower[part]=nil
-			end
-		end
-	end
-
-	local function scanIslands()
-		local origin=workspace:FindFirstChild("_WorldOrigin")
-		local locations=origin and origin:FindFirstChild("Locations")
-		local seen={}
-
-		if locations then
-			for name,color in pairs(ISLAND_NAMES) do
-				local part=locations:FindFirstChild(name)
-
-				if part and part:IsA("BasePart") then
-					seen[part]=true
-					attach("EventIsland",part,distanceText(name,part),color)
-				end
-			end
-		end
-
-		for part,gui in pairs(created.EventIsland or {}) do
-			if not seen[part] then
-				pcall(function()
-					gui:Destroy()
-				end)
-
-				created.EventIsland[part]=nil
-			end
-		end
-	end
-
 	local function anyEnabled()
-		return enabled.Chest or enabled.Flower or enabled.EventIsland
+		return enabled.Chest
 	end
 
 	local function ensureLoop()
@@ -1140,13 +1142,6 @@ local ESPExtra=(function()
 				pcall(scanChests)
 			end
 
-			if enabled.Flower then
-				pcall(scanFlowers)
-			end
-
-			if enabled.EventIsland then
-				pcall(scanIslands)
-			end
 		end)
 	end
 
@@ -1212,25 +1207,20 @@ return function(P,Ctx)
 		setESP("Island",value)
 	end})
 
-	P:Toggle({Name="ESP trái ác quỷ",Key="Fruit",Default=false,Callback=function(value)
-		setESP("Fruit",value)
-	end})
-
 	P:Toggle({Name="ESP người chơi",Key="Player",Default=false,Callback=function(value)
 		setESP("Player",value)
 	end})
 
-	P:Section("ESP mở rộng")
+	P:Toggle({Name="ESP Berries",Key="Berry",Default=false,Callback=function(value)
+		setESP("Berry",value)
+	end})
+
+	P:Toggle({Name="ESP Fruits",Key="Fruit",Default=false,Callback=function(value)
+		setESP("Fruit",value)
+	end})
 
 	P:Toggle({Name="ESP rương",Key="ESPChest",Default=false,Callback=function(value)
 		setExtra("Chest",value)
 	end})
 
-	P:Toggle({Name="ESP hoa (Flower)",Key="ESPFlower",Default=false,Callback=function(value)
-		setExtra("Flower",value)
-	end})
-
-	P:Toggle({Name="ESP đảo sự kiện biển",Key="ESPEventIsland",Default=false,Callback=function(value)
-		setExtra("EventIsland",value)
-	end})
 end
