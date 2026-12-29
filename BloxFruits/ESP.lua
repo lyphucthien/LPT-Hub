@@ -670,11 +670,22 @@ local ESPModule=(function()
 	end
 
 	local function isBerryObject(object)
-		if not object or not (object:IsA("Model") or object:IsA("BasePart")) then
+		if not object then
 			return false
 		end
 
-		return string.find(string.lower(object.Name), "berry", 1, true) ~= nil
+		-- Berry objects may be Models, BaseParts, or Tools depending on
+		-- how the game represents the spawned item.
+		if not (object:IsA("Model") or object:IsA("BasePart") or object:IsA("Tool")) then
+			return false
+		end
+
+		if string.find(string.lower(object.Name), "berry", 1, true) == nil then
+			return false
+		end
+
+		-- Only create ESP when the object has a part that can be displayed.
+		return getESPModelPart(object) ~= nil
 	end
 
 	local function scanAllBerries()
@@ -1200,8 +1211,6 @@ return function(P,Ctx)
 			Extra:Set(name,value)
 		end
 	end
-
-	P:Section("ESP cơ bản")
 
 	P:Toggle({Name="ESP đảo",Key="Island",Default=false,Callback=function(value)
 		setESP("Island",value)
