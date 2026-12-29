@@ -1187,8 +1187,6 @@ return function(P,Ctx)
 		end
 	end
 
-	P:Section("ESP cơ bản")
-
 	P:Toggle({Name="ESP đảo",Key="Island",Default=false,Callback=function(value)
 		setESP("Island",value)
 	end})
